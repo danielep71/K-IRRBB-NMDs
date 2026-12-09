@@ -100,6 +100,17 @@ Use only the categories needed by a release.
 > named in [`RELEASING.md`](RELEASING.md#current-status); changes to `main`
 > need my explicit instruction.
 
+---
+
+<a id="020"></a>
+
+## [0.2.0] - 2026-12-09
+
+> First release: the workbook template, the data import and the Excel test
+> harness of milestone v0.2.0, certified in Windows Excel 64-bit on the
+> commit the `v0.2.0` tag names. The decay model it carries is a draft
+> (milestone v0.3.0, #36) and is not validated.
+
 ### Added
 
 - One command runs the Excel evidence session: `tools/Certify-IRRBB.ps1`, with
@@ -876,3 +887,4 @@ Use only the categories needed by a release.
 ---
 
 [Unreleased]: https://github.com/danielep71/K-IRRBB-NMDs/compare/main...release/v0.2.0
+[0.2.0]: https://github.com/danielep71/K-IRRBB-NMDs/releases/tag/v0.2.0
