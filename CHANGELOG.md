@@ -107,6 +107,9 @@ Use only the categories needed by a release.
   `RELEASING.md` names it. The status of README, INSTALLATION, CONTRIBUTING,
   the milestone guides and the social preview move to v0.3.0, and the Excel
   evidence statements cite the run on the release commit `ad04106` (#293).
+- The social preview names non-maturity deposits first, with "Behavioral
+  models for IRRBB" beneath, instead of "Interest rate risk in the banking
+  book"; `docs/assets/README.md` records the naming rule.
 
 ---
 
