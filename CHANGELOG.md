@@ -120,6 +120,11 @@ Use only the categories needed by a release.
   prudential $B_{t_0}\exp(\mu^{*} h)$; the diagnostics and boundaries are
   fixed as implemented; the standard backtest horizons are 1 to 12. The
   `CORE_Decay` header cites them instead of "to be confirmed".
+- The project is named K-IRRBB-NMDs in the README title, the social preview
+  and the workbook: the template's `A1` brand strip on every sheet and the
+  `Readme` sheet title read `K-IRRBB-NMDs`, and its description names
+  non-maturity deposit behavioral models in IRRBB. The template is
+  regenerated.
 - The 0.2.0 heading carries the publication date, 2026-12-10; the copy in the
   `v0.2.0` tag keeps the preparation date, 2026-12-09.
 - `docs/EXCEL_EVIDENCE.md` counts the stages its numbered sections cover:

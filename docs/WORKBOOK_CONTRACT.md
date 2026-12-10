@@ -2,7 +2,7 @@
 
 # 📗 Workbook Contract
 
-### Sheets, CodeNames, named areas and result status of the K-IRRBB workbook
+### Sheets, CodeNames, named areas and result status of the K-IRRBB-NMDs workbook
 
 [![Template](https://img.shields.io/badge/Template-macro--free_xlsx-217346?style=flat-square)](#template)
 [![Source](https://img.shields.io/badge/Built-from_source-1d76db?style=flat-square)](#build)
@@ -58,7 +58,7 @@ no function.
   picker VBA opens); *VBA* areas are written only by VBA; *Builder* is the
   build stamp written when the workbook is built from source; *Template* cells
   are fixed by the template generator and change only with this contract.
-- Every sheet starts with the `K-IRRBB` brand strip in `A1` and its title in
+- Every sheet starts with the `K-IRRBB-NMDs` brand strip in `A1` and its title in
   `A2`. The purpose is in `A3` on input/documentation sheets and `D3` on output
   sheets, leaving the output status in `B3`. Presentation merges never cover
   input or runtime output areas. All existing workbook-scoped names and their
@@ -161,7 +161,7 @@ last row and the cut is stated in the status block.
 ### Visual identity
 
 The workbook's visual identity uses Aptos, a black brand strip with gold
-`K-IRRBB` lettering, a blue title band and consistent spacing. Only
+`K-IRRBB-NMDs` lettering, a blue title band and consistent spacing. Only
 presentation conventions come from another workbook, not its model content or
 workbook layout; the source is recorded in
 [`THIRD_PARTY_NOTICES.txt`](licenses/THIRD_PARTY_NOTICES.txt).
