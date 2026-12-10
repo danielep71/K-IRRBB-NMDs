@@ -113,12 +113,23 @@ Use only the categories needed by a release.
 - The README subtitle and purpose name non-maturity deposits as the subject
   and IRRBB as the context, as the social preview does, and state that other
   IRRBB behavioral assumptions are out of scope.
+- The decay contract records the decisions of #36 as decisions 11 to 15 of
+  `MODEL_CONTRACTS.md`: censored disappearances stay in the series as
+  supplied, with a censoring sensitivity reported (not yet built); a break
+  dated $D$ applies to the log change ending at $D$; the median path is the
+  prudential $B_{t_0}\exp(\mu^{*} h)$; the diagnostics and boundaries are
+  fixed as implemented; the standard backtest horizons are 1 to 12. The
+  `CORE_Decay` header cites them instead of "to be confirmed".
+- The 0.2.0 heading carries the publication date, 2026-12-10; the copy in the
+  `v0.2.0` tag keeps the preparation date, 2026-12-09.
+- `docs/EXCEL_EVIDENCE.md` counts the stages its numbered sections cover:
+  seven in sections 1 to 6, and six scripted only.
 
 ---
 
 <a id="020"></a>
 
-## [0.2.0] - 2026-12-09
+## [0.2.0] - 2026-12-10
 
 > First release: the workbook template, the data import and the Excel test
 > harness of milestone v0.2.0, certified in Windows Excel 64-bit on the

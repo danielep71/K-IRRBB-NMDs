@@ -279,9 +279,14 @@ confidence level?
 
 1. **Balance unit:** the aggregate balance $B_t = \sum_i B_{i,t}$ of the
    segment and currency, including new accounts. Censored disappearances
-   (`W05`) reduce this total as supplied; their balance is reported in the
-   lineage per month end, and whether the decay series adjusts for it is
-   decided in #36.
+   (`W05`) reduce this total as supplied, so the estimate counts them as
+   outflows ([decision 11](#decisions)). Each run also reports a
+   **censoring sensitivity**: with $W_{t-1}$ the last balances of the accounts
+   whose censored disappearance the lineage records at month end $t-1$, the
+   log changes become $g^{\text{adj}}_t = \ln B_t - \ln(B_{t-1} - W_{t-1})$,
+   and the MPA, the non-core share and the mean lives are recomputed from them,
+   labeled as a sensitivity. The fitted parameters and the profile remain
+   those of the series as supplied.
 2. **Log changes** for consecutive month ends with $B > 0$:
 
    $$g_t = \ln B_t - \ln B_{t-1}$$
@@ -290,7 +295,10 @@ confidence level?
    takes the month ends at which declared breaks end; every break applies to
    the segment and currency of the call, and the caller records its reason
    with the run ([data contract](DATA_CONTRACT.md#structural-breaks-and-outliers)).
-   Each break enters as an impulse dummy $D_{k,t}$, estimated by OLS:
+   A break dated $D$ applies to the log change that **ends** at $D$, from the
+   previous month end to $D$ ([decision 12](#decisions)). Each break enters as
+   an impulse dummy $D_{k,t}$, equal to 1 at that log change only, estimated
+   by OLS:
 
    $$g_t = \mu + \sum_k \kappa_k D_{k,t} + e_t$$
 
@@ -322,13 +330,35 @@ so that $\sum_{h=1}^{H} o_h + MPA(H) = B_{t_0}$ (**notional conserved**).
   $$L = \frac{\sum_{h=1}^{H} h\, o_h + H \cdot MPA(H)}{B_{t_0}}$$
 
 - **Mean life of the core**: the same sum from $h = 2$, divided by $MPA(1)$.
+- **Median path** reported alongside: $B_{t_0} \exp(\mu^{*} h)$, the same
+  prudential drift with $z = 0$ ([decision 13](#decisions)). It is labeled a
+  **prudential** median: it never credits growth, so it is not the statistical
+  median of the fitted model when $\hat\mu > 0$.
 
 ### Diagnostics reported
 
 $\hat\mu$, $\hat\sigma$, break coefficients, residual autocorrelation and
 normality tests, and the empirical $(1-c)$ quantile of the residuals next to
 the normal one. A normality rejection is reported; the normal quantile remains
-the contract until I decide otherwise.
+the contract until I decide otherwise. The settings are fixed
+([decision 14](#decisions)):
+
+| Diagnostic or boundary | Convention |
+| --- | --- |
+| Residual autocorrelation | Ljung–Box $Q$ with 12 lags, compared with $\chi^2(12)$ |
+| Normality | Jarque–Bera with population moments, compared with $\chi^2(2)$ |
+| Empirical quantile | Hyndman–Fan type 7 of $e_t / \hat\sigma$ at $1 - c$ |
+| Confidence | $0.5 < c < 1$; any other value is a domain error |
+| Cutoff | $H \ge 2$ months; a smaller cutoff is an input error |
+| Volatility | $\hat\sigma = 0$ is rejected: no profile is produced |
+
+### Backtest horizons
+
+The decay profile is scored at horizons $h = 1, \dots, 12$ months, with both
+the origin and the realization inside the test window, as for the other models
+([decision 15](#decisions)). This is the standard score. The entry point
+accepts longer horizons, up to 120 months, for additional analyses, which are
+labeled as such and do not replace the standard score.
 
 ### Scenarios
 
@@ -400,7 +430,8 @@ and tolerance. Backtesting follows the
 
 ## ✅ Decisions
 
-I accepted these decisions on 2026-10-08 in issue #9.
+I accepted decisions 1 to 10 on 2026-10-08 in issue #9, and decisions 11 to 15
+on 2026-12-10 in issue #36.
 
 | # | Decision | Outcome |
 | ---: | --- | --- |
@@ -414,6 +445,11 @@ I accepted these decisions on 2026-10-08 in issue #9.
 | 8 | Profile cutoff | 120 months |
 | 9 | Meeting the average-maturity cap | Reduce the cutoff until the cap is met |
 | 10 | Default scenario shocks | Base, parallel and 12-month ramp, ±200 bp, until the `REG-3` shock sizes per currency are verified |
+| 11 | Decay series and censored disappearances (`W05`, #36) | As supplied, so they count as outflows; a censoring sensitivity is reported with every run |
+| 12 | Decay break dates (#36) | A break dated $D$ applies to the log change that ends at $D$ |
+| 13 | Decay median path (#36) | $B_{t_0}\exp(\mu^{*} h)$, labeled a prudential median |
+| 14 | Decay diagnostics and boundaries (#36) | Ljung–Box with 12 lags; Jarque–Bera; Hyndman–Fan type 7 quantile; $0.5 < c < 1$; $H \ge 2$; $\hat\sigma = 0$ rejected |
+| 15 | Decay backtest horizons (#36) | 1 to 12 months as the standard score; longer horizons only as labeled additional analyses |
 
 ---
 
