@@ -110,6 +110,9 @@ Use only the categories needed by a release.
 - The social preview names non-maturity deposits first, with "Behavioral
   models for IRRBB" beneath, instead of "Interest rate risk in the banking
   book"; `docs/assets/README.md` records the naming rule.
+- The README subtitle and purpose name non-maturity deposits as the subject
+  and IRRBB as the context, as the social preview does, and state that other
+  IRRBB behavioral assumptions are out of scope.
 
 ---
 

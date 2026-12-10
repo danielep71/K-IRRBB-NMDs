@@ -2,7 +2,7 @@
 
 # 🏦 K-IRRBB
 
-### IRRBB behavioral models in Excel/VBA | Interest Rate Risk in the Banking Book: modeling, calibration and independent testing
+### Non-maturity deposit behavioral models for IRRBB in Excel/VBA | modeling, calibration and independent testing of current and savings accounts for Interest Rate Risk in the Banking Book
 
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-Windows-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](INSTALLATION.md)
 [![Status](https://img.shields.io/badge/Status-v0.3.0%20in%20progress-6e7781?style=for-the-badge)](#status)
@@ -17,7 +17,7 @@
 
 <p align="center">
   <img width="100%"
-       alt="K-IRRBB: decay reference case DEC-E2E-01 on a synthetic retail transactional series, its minimum probable amount, the REG-1 core-deposit caps and the out-of-sample backtest"
+       alt="K-IRRBB, non-maturity deposit behavioral models for IRRBB: decay reference case DEC-E2E-01 on a synthetic retail transactional series, its minimum probable amount, the REG-1 core-deposit caps and the out-of-sample backtest"
        src="docs/assets/IRRBB_social_preview.png">
 </p>
 
@@ -29,7 +29,7 @@
 
 ## ✨ Purpose
 
-**K-IRRBB** is an Excel/VBA **application project** intended to develop transparent, independently testable tools for behavioral assumptions in Interest Rate Risk in the Banking Book (IRRBB). It addresses the modeling of non-maturity deposits (NMDs) and, where applicable, demand-side balances, with an emphasis on reproducible calculations, model risk management and ALM parameter export.
+**K-IRRBB** is an Excel/VBA **application project** for the behavioral modeling of **non-maturity deposits (NMDs)**, such as current and savings accounts, in Interest Rate Risk in the Banking Book (IRRBB). It develops transparent, independently testable tools for the NMD assumptions IRRBB needs, and, where applicable, for other demand-side balances, with an emphasis on reproducible calculations, model risk management and ALM parameter export. It does not cover other IRRBB behavioral assumptions, such as loan prepayment.
 
 The planned scope has three distinct model families:
 
