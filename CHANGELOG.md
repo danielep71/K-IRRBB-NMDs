@@ -100,6 +100,20 @@ Use only the categories needed by a release.
 > named in [`RELEASING.md`](RELEASING.md#current-status); changes to `main`
 > need my explicit instruction.
 
+### Changed
+
+- After the v0.2.0 release, `release/v0.3.0` is the active branch: the
+  Dependabot updates target it, the `[Unreleased]` comparison uses it and
+  `RELEASING.md` names it. The status of README, INSTALLATION, CONTRIBUTING,
+  the milestone guides and the social preview move to v0.3.0, and the Excel
+  evidence statements cite the run on the release commit `ad04106` (#293).
+- The social preview names non-maturity deposits first, with "Behavioral
+  models for IRRBB" beneath, instead of "Interest rate risk in the banking
+  book"; `docs/assets/README.md` records the naming rule.
+- The README subtitle and purpose name non-maturity deposits as the subject
+  and IRRBB as the context, as the social preview does, and state that other
+  IRRBB behavioral assumptions are out of scope.
+
 ---
 
 <a id="020"></a>
@@ -886,5 +900,5 @@ Use only the categories needed by a release.
 
 ---
 
-[Unreleased]: https://github.com/danielep71/K-IRRBB-NMDs/compare/main...release/v0.2.0
+[Unreleased]: https://github.com/danielep71/K-IRRBB-NMDs/compare/main...release/v0.3.0
 [0.2.0]: https://github.com/danielep71/K-IRRBB-NMDs/releases/tag/v0.2.0
