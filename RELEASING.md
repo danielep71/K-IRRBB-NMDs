@@ -34,11 +34,11 @@ that I follow as maintainer. Day-to-day contribution is owned by
 
 | Property | State |
 | --- | --- |
-| Released versions | None |
-| Active branch | `release/v0.2.0` |
-| Active milestone | `v0.2.0 - Workbook, data and Excel tests` |
-| Closed milestones | `v0.1.0 - Repository foundation` (2026-10-09, no release) |
-| Version file | `0.2.0`, created by the preparation of the first release ([versioning](#versioning)) |
+| Released versions | `v0.2.0` (2026-12-10), tag on `ad04106` |
+| Active branch | `release/v0.3.0` |
+| Active milestone | `v0.3.0 - Decay model` |
+| Closed milestones | `v0.1.0 - Repository foundation` (2026-10-09, no release); `v0.2.0 - Workbook, data and Excel tests` (2026-12-10, released as `v0.2.0`) |
+| Version file | `0.2.0`, the newest release ([versioning](#versioning)) |
 | Release evidence tooling | Static checks (`tools/check.py`); development-workbook builder, synchronizer, source round trip, and the one-command Excel session `tools/Certify-IRRBB.cmd` with its offline validator `tools/check_excel_evidence.py` ([`tools/README.md`](tools/README.md)) |
 | Excel certification procedure | The 13 [required stages](docs/EXCEL_EVIDENCE.md#required-stages) of `docs/EXCEL_EVIDENCE.md`, run by `tools/Certify-IRRBB.cmd` on Windows Excel 64-bit |
 
@@ -50,7 +50,7 @@ artifact. The v0.1.0 foundation milestone closed without producing a release.
 | Branch | Role |
 | --- | --- |
 | `release/<version>` | Active integration branch. Task PRs are squash-merged into it after review and green checks; the PR that levels it with `main` after an integration is merged with a merge commit. |
-| `release/v0.3.0` | Next release branch. Takes no task PRs until v0.2.0 is released; it is levelled after each integration (step 4 below). |
+| `release/v0.2.0` | The released v0.2.0 branch. Kept, as no one may delete a release branch; it takes no more changes and is no longer levelled. |
 | `main` | Default branch. Receives the release branch only through a PR I request, merged with a merge commit. |
 | Task branches | One per change, from the release branch: `fix/<issue>-<slug>`, `docs/<slug>`, `test/<slug>`; a levelling branch is `fix/level-<release>-after-<PR>`, named after the integration PR. |
 
@@ -138,7 +138,7 @@ their base; no one, admins included, can bypass them. See
    `tools/test_workflow_pins.py` checks this, and Static repository checks fails
    when a Dependabot target branch does not exist.
 
-   **If the next release branch already exists**, as `release/v0.3.0` does,
+   **If the next release branch already exists**,
    it is not recreated. It is levelled the same way, through its own task
    branch and merge-commit PR. CI must pass before more work lands on it.
 5. Verify that both release branches contain the merge commit and that CI
