@@ -72,7 +72,7 @@ class Sheet:
 
 SHEETS = [
     Sheet("Readme", "shReadme", "Documentation", "Builder", "Implemented: sheet map and build stamp",
-          "K-IRRBB", "Workbook for IRRBB behavioral models. This sheet maps every sheet and records the build."),
+          "K-IRRBB-NMDs", "Workbook for non-maturity deposit behavioral models in IRRBB. This sheet maps every sheet and records the build."),
     Sheet("Config", "shConfig", "Input", "User", "Implemented: run settings read by the data importer (#71)",
           "Run settings", "Data files, data window, rate series and attestation for one run (DATA_CONTRACT.md)."),
     Sheet("Segments", "shSegments", "Input", "User",
@@ -143,7 +143,7 @@ TEMPLATE_STAMP = ["None: template without a VBA project", "Not built from source
 def _layout() -> None:  # noqa: C901
     sheets = {s.name: s for s in SHEETS}
     for s in SHEETS:
-        s.cells["A1"] = ("K-IRRBB", BRAND)
+        s.cells["A1"] = ("K-IRRBB-NMDs", BRAND)
         s.cells["A2"] = (s.title, TITLE)
         s.heights = {1: 24, 2: 27, 3: 30, 4: 24}
         if s.role == "Output":

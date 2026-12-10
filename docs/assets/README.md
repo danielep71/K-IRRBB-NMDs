@@ -1,6 +1,6 @@
 # 🖼️ Documentation images
 
-The images in this directory illustrate K-IRRBB. They do not certify
+The images in this directory illustrate K-IRRBB-NMDs. They do not certify
 any model or replace the [methodology](../methodology/README.md), which holds
 the model contracts, the test cases and the regulatory sources.
 
@@ -37,7 +37,7 @@ the source of its layout is recorded in
   `bt_rate`).
 - **Models:** the three model families of the root README; only decay exists,
   as a draft.
-- **Name:** the title is the project name, K-IRRBB. Beneath it the subject,
+- **Name:** the title is the project name, K-IRRBB-NMDs. Beneath it the subject,
   non-maturity deposits, comes first and IRRBB second ("Behavioral models for
   IRRBB"), so the image does not read as general IRRBB tooling.
 - **Status:** the pill names the version in progress, "In progress 0.3.0";

@@ -299,7 +299,7 @@ class BundleTests(unittest.TestCase):
     def test_appearance_failures(self) -> None:
         cases: list[tuple[str, str, str, str]] = [
             ("TAB", "Config|BF9000", "Config|FFFFFF", "tab colours differ"),
-            ("STRIP", "Config!A1|K-IRRBB|000000|FFC000", "Config!A1|K-IRRBB|FFFFFF|FFC000", "brand strip"),
+            ("STRIP", "Config!A1|K-IRRBB-NMDs|000000|FFC000", "Config!A1|K-IRRBB-NMDs|FFFFFF|FFC000", "brand strip"),
             ("STRIP", "Config!A2|Run settings|265A99|FFFFFF", "Config!A2|Settings|265A99|FFFFFF", "title"),
             ("DROPDOWN", "Segments!C7|True|Yes;No", "Segments!C7|False|Yes;No", "dropdowns differ"),
             ("DROPDOWN", "Segments!C7|True|Yes;No", "Segments!C7|True|Yes;Maybe", "dropdowns differ"),
