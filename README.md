@@ -5,7 +5,7 @@
 ### IRRBB behavioral models in Excel/VBA | Interest Rate Risk in the Banking Book: modeling, calibration and independent testing
 
 [![Excel VBA](https://img.shields.io/badge/Excel_VBA-Windows-217346?style=for-the-badge&logo=microsoft-excel&logoColor=white)](INSTALLATION.md)
-[![Status](https://img.shields.io/badge/Status-v0.2.0%20in%20progress-6e7781?style=for-the-badge)](#status)
+[![Status](https://img.shields.io/badge/Status-v0.3.0%20in%20progress-6e7781?style=for-the-badge)](#status)
 [![Development](https://img.shields.io/badge/Development-active_release_branch-6f42c1?style=for-the-badge)](RELEASING.md#current-status)
 [![License](https://img.shields.io/badge/License-MPL--2.0-2ea44f?style=for-the-badge)](LICENSE)
 
@@ -47,10 +47,10 @@ Planned cross-cutting functionality includes data validation, calibration, histo
 <a id="status"></a>
 ## 🧭 Status
 
-**v0.2.0 - Workbook, data and Excel tests (in progress).** The [v0.1.0 foundation](docs/Milestones/v0.1.0.md), closed on 2026-10-09, established source layout, documentation, issue governance, CI and static source checks; v0.2.0 builds the first workbook, data import and Excel test harness. Neither delivers pricing, econometric fitting, a production workbook or certified IRRBB outputs.
+**v0.3.0 - Decay model (in progress).** [v0.2.0](docs/Milestones/v0.2.0.md), released on 2026-12-10 (tag `v0.2.0`), delivered the first workbook template, data import and Excel test harness, on the source layout, governance, CI and static checks of the [v0.1.0 foundation](docs/Milestones/v0.1.0.md). No release delivers pricing, econometric fitting, a production workbook or certified IRRBB outputs.
 
-- **Decay model (draft, not validated, milestone v0.3.0):** core, public facade `IRRBB_Decay`, harness cases and example, reviewed on `release/v0.3.0` and present here since this branch was levelled with `main`; built to [`MODEL_CONTRACTS.md`](docs/methodology/MODEL_CONTRACTS.md#decay-model) and under review in [#36](https://github.com/danielep71/K-IRRBB-NMDs/issues/36). Its harness cases passed in Excel on `4f58a2f`; that is not model validation. Rate and stable-amount models are not built.
-- **Excel evidence:** the one-command session passed all 13 stages in Windows Excel 64-bit on `4f58a2f` (2026-11-12) ([`docs/EXCEL_EVIDENCE.md`](docs/EXCEL_EVIDENCE.md#required-stages)), from the template and the build to the source round trip.
+- **Decay model (draft, not validated, milestone v0.3.0):** core, public facade `IRRBB_Decay`, harness cases and example, reviewed on the active release branch; built to [`MODEL_CONTRACTS.md`](docs/methodology/MODEL_CONTRACTS.md#decay-model) and under review in [#36](https://github.com/danielep71/K-IRRBB-NMDs/issues/36). Its harness cases passed in Excel on the `v0.2.0` candidate; that is not model validation. Rate and stable-amount models are not built.
+- **Excel evidence:** the one-command session passed all 13 stages in Windows Excel 64-bit on `ad04106`, the `v0.2.0` release (2026-12-10) ([`docs/EXCEL_EVIDENCE.md`](docs/EXCEL_EVIDENCE.md#required-stages)), from the template and the build to the source round trip.
 - Application profile: an Excel workbook will be the end-user deliverable, assembled from reviewed exported VBA source.
 - Production calculations live in `src/core/` without direct Excel object dependencies; at present the data import's parsing, validation, summaries and fingerprint, and the draft decay calculations.
 - `src/modules/` exposes the documented public facade (the data import and the draft decay model, listed in [`docs/PUBLIC_API.txt`](docs/PUBLIC_API.txt)); `src/workbook/` contains host glue only.

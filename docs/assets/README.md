@@ -39,7 +39,7 @@ the source of its layout is recorded in
   as a draft.
 - **Name:** the title is the project name, K-IRRBB; the subject, IRRBB, is
   spelled out beneath it.
-- **Status:** the pill names the version in progress, "In progress 0.2.0";
+- **Status:** the pill names the version in progress, "In progress 0.3.0";
   update it with each release.
 
 Regenerate by opening the HTML in a Chromium browser with a 1280 x 640 viewport
