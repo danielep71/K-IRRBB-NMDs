@@ -144,8 +144,9 @@ the validator's output to the issue or pull request.
 The validator (`tools/excel_evidence.py`) judges 13 stages, in this order. A
 record is `PASS` only when every one passes; a stage it cannot read is `FAIL`.
 The [one-command session](#one-command-session) runs all of them. The numbered
-sections below are the core six, which the [manual procedure](#procedure)
-also covers; the other six are scripted only.
+sections 1 to 6 below cover seven stages (section 1 covers both `build` and
+`references`), which the [manual procedure](#procedure) also covers; the other
+six stages are scripted only.
 
 | Validator stage | Log | What passes | Section |
 | --- | --- | --- | --- |

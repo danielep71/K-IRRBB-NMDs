@@ -18,15 +18,16 @@ Attribute VB_Name = "CORE_Decay"
 '   L      = (sum_h h o(h) + H MPA(H)) / B(e)                     (months)
 '   Lcore  = (sum_{h>=2} h o(h) + H MPA(H)) / MPA(1)              (months)
 '
-' IMPLEMENTATION CHOICES NOT FIXED BY THE CONTRACT (to be confirmed in #36)
+' CONVENTIONS FIXED BY THE CONTRACT (MODEL_CONTRACTS.md decisions 12-15, #36)
 '   - A break date is the month end at which the affected log change ends.
 '   - The median path reported alongside is B(e) exp(mu* h), i.e. the same
-'     prudential drift with z = 0.
+'     prudential drift with z = 0, labeled a prudential median.
 '   - Residual autocorrelation: Ljung-Box Q with 12 lags, chi-square(12).
 '     Normality: Jarque-Bera with population moments, chi-square(2).
 '     Empirical quantile: Hyndman-Fan type 7 of e / sigma at 1 - c.
 '   - Backtest pairs use horizons 1..maxHorizon with both origin and
-'     realisation inside the test window (T_e, T_f].
+'     realisation inside the test window (T_e, T_f]; the standard score
+'     uses horizons 1 to 12.
 '
 ' CONTRACT
 '   Dates are VBA Date values at month end, ascending; balances in currency
