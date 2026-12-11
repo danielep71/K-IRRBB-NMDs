@@ -146,7 +146,7 @@ Private Sub CaseCap()
         Check C, p & "mat_cap", ovInfo(IRRBB_OV_MAT_CAP)
         TEST_AssertNear C, p & "overlay sums to B0", total, mpa(0), "abs", 0.00000001
         TEST_AssertTrue C, p & "bucket 1 empty (non-core overnight)", ov(1) = 0
-        TEST_AssertTrue C, p & "label marks REG-2 provisional", InStr(1, ovLabel, "REG-2, unverified]: provisional") > 0
+        TEST_AssertTrue C, p & "label marks REG-2 cap not applied", InStr(1, ovLabel, "REG-2 para.111, verified]: portfolio-level, not applied") > 0
     Next k
 End Sub
 

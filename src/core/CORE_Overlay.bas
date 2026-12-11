@@ -17,8 +17,10 @@ Attribute VB_Name = "CORE_Overlay"
 '   3. Average-maturity cap: if the core mean life exceeds the cap, reduce the
 '      cutoff to the largest H' <= H that meets it, remainder at H'
 '      (REG-1 para. 115, Table 2, verified).
-'   The EU 5-year cap on NMD average repricing maturity (REG-2) is NOT
-'   applied: its source is unverified, so it is reported as provisional.
+'   The EU 5-year cap on NMD weighted average repricing date (REG-2
+'   para. 111, verified) is NOT applied: it bounds the aggregate portfolio
+'   per currency, core and non-core together, which a per-segment overlay
+'   cannot test (#35).
 '
 ' OUTPUT
 '   overlay(0 To H): bucket 0 = overnight, bucket h = month h; buckets after
@@ -151,7 +153,7 @@ Public Sub CORE_DecayOverlay(ByVal segment As String, ByRef mpa() As Double, ByR
             IIf(ovInfo(CORE_OV_SHARE_APPLIED) = 1, "applied", "not binding") & "]; average-maturity cap " & _
             Format$(matCap, "0") & " months [REG-1 para.115 Table 2, verified, " & _
             IIf(ovInfo(CORE_OV_MAT_APPLIED) = 1, "applied", "not binding") & _
-            "]; EU 5-year NMD repricing cap [REG-2, unverified]: provisional, not applied."
+            "]; EU 5-year NMD repricing cap [REG-2 para.111, verified]: portfolio-level, not applied (#35)."
 End Sub
 
 

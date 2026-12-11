@@ -393,9 +393,15 @@ each constraint applied:
 3. **Average-maturity cap** per segment: if the core mean life exceeds the cap,
    the cutoff is reduced to the largest $H' \le H$ that meets it, with the
    remainder placed at $H'$. Caps per `REG-1` ¶115, Table 2 (verified):
-   5 years, 4.5 years, 4 years. An EU 5-year cap on the average repricing
-   maturity of non-maturity deposits is attributed to `REG-2` and stays
-   **provisional** until `REG-2` is verified; `REG-3` contains no such cap.
+   5 years, 4.5 years, 4 years. The EU 5-year cap (`REG-2` ¶111, verified)
+   is **not applied** by this overlay. It limits the weighted average
+   repricing date of the aggregate portfolio of retail deposits, wholesale
+   deposits from non-financial customers and operational deposits from
+   financial customers, core and non-core together, separately for each
+   currency, with exceptions for regulated savings and for deposits with
+   material economic or fiscal constraints on withdrawal. A per-segment
+   overlay cannot test a portfolio-level cap, so how the toolkit reports it is
+   decided in #35. `REG-3` contains no such cap.
 4. **Supervisory scenarios and floor** for scenario runs, per `REG-3`
    (verified): six scenarios for the economic value of equity (parallel up,
    parallel down, steepener, flattener, short rates up, short rates down) and

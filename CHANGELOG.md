@@ -129,6 +129,16 @@ Use only the categories needed by a release.
   `v0.2.0` tag keeps the preparation date, 2026-12-09.
 - `docs/EXCEL_EVIDENCE.md` counts the stages its numbered sections cover:
   seven in sections 1 to 6, and six scripted only.
+- `REG-2`, the EBA Guidelines EBA/GL/2022/14, is verified against the EBA's
+  own text for its title, dates of application and ¶110–111: the EU 5-year
+  cap on the weighted average repricing date of retail, non-financial
+  wholesale and operational non-maturity deposits, applied to the aggregate
+  portfolio per currency, core and non-core together, with exceptions for
+  regulated savings and constrained deposits. `SOURCES.md` records the
+  provisions; `MODEL_CONTRACTS.md` states that the per-segment overlay does
+  not apply this portfolio-level cap, which #35 decides. The overlay label
+  now reads `[REG-2 para.111, verified]: portfolio-level, not applied (#35)`
+  instead of calling the cap unverified; no number changes.
 
 ---
 
