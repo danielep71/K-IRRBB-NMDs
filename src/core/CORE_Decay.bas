@@ -18,6 +18,14 @@ Attribute VB_Name = "CORE_Decay"
 '   L      = (sum_h h o(h) + H MPA(H)) / B(e)                     (months)
 '   Lcore  = (sum_{h>=2} h o(h) + H MPA(H)) / MPA(1)              (months)
 '
+' CENSORING SENSITIVITY (MODEL_CONTRACTS.md decision 11, #36)
+'   The fit uses B(t) as supplied, so censored disappearances (W05) count as
+'   outflows. CORE_DecaySensitivity repeats the estimation and the profile
+'   with g_adj(t) = ln B(t) - ln(B(t-1) - W(t-1)), where W(t-1) is the sum of
+'   the last balances of the accounts whose censored disappearance the
+'   lineage records at month end t-1. Same window, breaks, confidence and
+'   cutoff; the result is a sensitivity and never replaces the fit.
+'
 ' CONVENTIONS FIXED BY THE CONTRACT (MODEL_CONTRACTS.md decisions 12-15, #36)
 '   - A break date is the month end at which the affected log change ends.
 '   - The median path reported alongside is B(e) exp(mu* h), i.e. the same
@@ -79,6 +87,19 @@ Public Const CORE_BT_TAIL As Long = 5
 Public Const CORE_BT_MAX_H As Long = 6
 Public Const CORE_BT_COUNT As Long = 6
 
+' Censoring sensitivity layout (1 To CORE_DS_COUNT).
+Public Const CORE_DS_MU_HAT As Long = 1
+Public Const CORE_DS_MU_STAR As Long = 2
+Public Const CORE_DS_SIGMA As Long = 3
+Public Const CORE_DS_B0 As Long = 4
+Public Const CORE_DS_CORE As Long = 5
+Public Const CORE_DS_NONCORE_SHARE As Long = 6
+Public Const CORE_DS_MEANLIFE As Long = 7
+Public Const CORE_DS_CORE_MEANLIFE As Long = 8
+Public Const CORE_DS_CENSORED_TOTAL As Long = 9
+Public Const CORE_DS_CENSORED_MONTHS As Long = 10
+Public Const CORE_DS_COUNT As Long = 10
+
 
 '------------------------------------------------------------------------------
 ' CORE_DecayFit
@@ -96,64 +117,19 @@ Public Sub CORE_DecayFit(ByRef dates() As Date, ByRef bal() As Double, ByVal est
                          ByVal confidence As Double, ByVal cutoff As Long, ByRef fit() As Double, _
                          ByRef mpa() As Double, ByRef runoff() As Double, ByRef median() As Double, _
                          ByRef kappa() As Double, ByRef resid() As Double, ByRef diag() As Double)
-    Dim s As Long, e As Long, n As Long, t As Long, i As Long, j As Long, k As Long
+    Dim s As Long, e As Long, n As Long, t As Long, i As Long, k As Long
     Dim breakIdx() As Long, y() As Double, muHat As Double, z As Double, sigma As Double
     Dim muStar As Double, b0 As Double, nonCore As Double, meanLife As Double, coreLife As Double
     Dim std() As Double, q As Double, p As Double, skew As Double, kurt As Double, jb As Double, jbP As Double
 
-    If confidence <= 0.5 Or confidence >= 1 Then
-        Err.Raise CORE_ERR_DOMAIN, "CORE_Decay.CORE_DecayFit", "Confidence must lie in (0.5, 1)."
-    End If
-    If cutoff < 2 Then
-        Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecayFit", "The cutoff must be at least 2 months."
-    End If
-    WindowIndex dates, estStart, estEnd, s, e, "CORE_DecayFit"
-    CheckMonthly dates, s, e, "CORE_DecayFit"
-    For t = s To e
-        If Not (bal(t) > 0) Then
-            Err.Raise CORE_ERR_DOMAIN, "CORE_Decay.CORE_DecayFit", "Balance must be positive in the window (" & _
-                      Format$(dates(t), "yyyy-mm-dd") & ")."
-        End If
-    Next t
+    PrepareFit dates, bal, estStart, estEnd, breakDates, breakCount, confidence, cutoff, "CORE_DecayFit", _
+               s, e, breakIdx
     n = e - s
-    If n < CORE_DEC_MIN_CHANGES Then
-        Err.Raise CORE_ERR_SAMPLE, "CORE_Decay.CORE_DecayFit", "Only " & n & " log changes; the minimum is " & _
-                  CORE_DEC_MIN_CHANGES & "."
-    End If
-
-    ' Map break dates to observation indices of the log changes they end.
     k = breakCount
-    If k < 0 Then Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecayFit", "Negative break count."
-    ReDim breakIdx(1 To 1)
-    If k > 0 Then
-        ReDim breakIdx(1 To k)
-        For j = 1 To k
-            breakIdx(j) = 0
-            For t = s + 1 To e
-                If dates(t) = breakDates(LBound(breakDates) + j - 1) Then breakIdx(j) = t
-            Next t
-            If breakIdx(j) = 0 Then
-                Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecayFit", "Break date " & _
-                          Format$(breakDates(LBound(breakDates) + j - 1), "yyyy-mm-dd") & _
-                          " does not end a log change inside the estimation window."
-            End If
-            For i = 1 To j - 1
-                If breakIdx(i) = breakIdx(j) Then
-                    Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecayFit", "Duplicate break date."
-                End If
-            Next i
-        Next j
-    End If
-
     ReDim y(1 To n)
     For t = s + 1 To e
         y(t - s) = Log(bal(t)) - Log(bal(t - 1))
     Next t
-    If k > 0 Then
-        For j = 1 To k
-            breakIdx(j) = breakIdx(j) - s
-        Next j
-    End If
     CORE_DecayEstimate y, breakIdx, k, muHat, sigma, kappa, resid
     If Not (sigma > 0) Then
         Err.Raise CORE_ERR_DOMAIN, "CORE_Decay.CORE_DecayFit", "Residual standard deviation is zero."
@@ -198,6 +174,80 @@ Public Sub CORE_DecayFit(ByRef dates() As Date, ByRef bal() As Double, ByVal est
     Next i
     diag(CORE_DD_EMP_Q) = CORE_QuantileType7(std, 1, n, 1 - confidence)
     diag(CORE_DD_NORM_Q) = z
+End Sub
+
+
+'------------------------------------------------------------------------------
+' CORE_DecaySensitivity
+'   Censoring sensitivity of MODEL_CONTRACTS.md (decay, step 1; decision 11).
+'   dates(), bal()       the series given to CORE_DecayFit                    [in]
+'   censored()           aligned with bal(): W(t), the sum of the last
+'                        balances of the accounts whose censored
+'                        disappearance (W05) the lineage records at month
+'                        end t, in the currency units of bal(). Only
+'                        W(s)..W(e-1) enter; W(e) belongs to the log change
+'                        after the origin and is not used                    [in]
+'   estStart .. cutoff   as for CORE_DecayFit, with the same checks          [in]
+'   sens(1..10)          per CORE_DS_*: mu, mu*, sigma, B(t0), MPA(1),
+'                        non-core share and mean lives recomputed from
+'                        g_adj, the sum of the W(t) used and the number of
+'                        month ends with W(t) > 0                            [out]
+'   mpaAdj(0..H)         MPA recomputed from g_adj                           [out]
+'   Requires 0 <= W(t) < B(t) for t = s..e-1: a negative W is an input
+'   error; W(t) >= B(t) leaves no balance to take a logarithm of (domain).
+'------------------------------------------------------------------------------
+Public Sub CORE_DecaySensitivity(ByRef dates() As Date, ByRef bal() As Double, ByRef censored() As Double, _
+                                 ByVal estStart As Date, ByVal estEnd As Date, ByRef breakDates() As Date, _
+                                 ByVal breakCount As Long, ByVal confidence As Double, ByVal cutoff As Long, _
+                                 ByRef sens() As Double, ByRef mpaAdj() As Double)
+    Dim s As Long, e As Long, n As Long, t As Long, months As Long
+    Dim breakIdx() As Long, y() As Double, muHat As Double, sigma As Double, muStar As Double
+    Dim z As Double, b0 As Double, total As Double, kappa() As Double, resid() As Double
+    Dim runoff() As Double, median() As Double, nonCore As Double, meanLife As Double, coreLife As Double
+
+    If LBound(censored) <> LBound(bal) Or UBound(censored) <> UBound(bal) Then
+        Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecaySensitivity", "censored must be aligned with the balances."
+    End If
+    PrepareFit dates, bal, estStart, estEnd, breakDates, breakCount, confidence, cutoff, "CORE_DecaySensitivity", _
+               s, e, breakIdx
+    n = e - s
+    For t = s To e - 1
+        If censored(t) < 0 Then
+            Err.Raise CORE_ERR_INPUT, "CORE_Decay.CORE_DecaySensitivity", "Censored last balance is negative at " & _
+                      Format$(dates(t), "yyyy-mm-dd") & "."
+        End If
+        If Not (censored(t) < bal(t)) Then
+            Err.Raise CORE_ERR_DOMAIN, "CORE_Decay.CORE_DecaySensitivity", "Censored last balance at " & _
+                      Format$(dates(t), "yyyy-mm-dd") & " is not below the aggregate balance."
+        End If
+        total = total + censored(t)
+        If censored(t) > 0 Then months = months + 1
+    Next t
+
+    ReDim y(1 To n)
+    For t = s + 1 To e
+        y(t - s) = Log(bal(t)) - Log(bal(t - 1) - censored(t - 1))
+    Next t
+    CORE_DecayEstimate y, breakIdx, breakCount, muHat, sigma, kappa, resid
+    If Not (sigma > 0) Then
+        Err.Raise CORE_ERR_DOMAIN, "CORE_Decay.CORE_DecaySensitivity", "Residual standard deviation is zero."
+    End If
+    muStar = CORE_Min(muHat, 0)
+    z = CORE_NormSInv(1 - confidence)
+    b0 = bal(e)
+    CORE_DecayProfile b0, muStar, sigma, z, cutoff, mpaAdj, runoff, median, nonCore, meanLife, coreLife
+
+    ReDim sens(1 To CORE_DS_COUNT)
+    sens(CORE_DS_MU_HAT) = muHat
+    sens(CORE_DS_MU_STAR) = muStar
+    sens(CORE_DS_SIGMA) = sigma
+    sens(CORE_DS_B0) = b0
+    sens(CORE_DS_CORE) = mpaAdj(1)
+    sens(CORE_DS_NONCORE_SHARE) = nonCore
+    sens(CORE_DS_MEANLIFE) = meanLife
+    sens(CORE_DS_CORE_MEANLIFE) = coreLife
+    sens(CORE_DS_CENSORED_TOTAL) = total
+    sens(CORE_DS_CENSORED_MONTHS) = months
 End Sub
 
 
@@ -357,6 +407,59 @@ Public Sub CORE_DecayBacktest(ByRef dates() As Date, ByRef bal() As Double, ByRe
     summary(CORE_BT_RATE) = totalExceed / totalPairs
     summary(CORE_BT_TAIL) = 1 - fit(CORE_DF_CONFIDENCE)
     summary(CORE_BT_MAX_H) = maxHorizon
+End Sub
+
+
+' Checks shared by CORE_DecayFit and CORE_DecaySensitivity: confidence,
+' cutoff, window, consecutive month ends, positive balances, minimum sample,
+' and the declared breaks. breakIdx(1 To K) holds each break's position in
+' the log changes 1..e-s; (1 To 1) when K = 0.
+Private Sub PrepareFit(ByRef dates() As Date, ByRef bal() As Double, ByVal estStart As Date, _
+                       ByVal estEnd As Date, ByRef breakDates() As Date, ByVal breakCount As Long, _
+                       ByVal confidence As Double, ByVal cutoff As Long, ByVal caller As String, _
+                       ByRef s As Long, ByRef e As Long, ByRef breakIdx() As Long)
+    Dim n As Long, t As Long, i As Long, j As Long
+    If confidence <= 0.5 Or confidence >= 1 Then
+        Err.Raise CORE_ERR_DOMAIN, "CORE_Decay." & caller, "Confidence must lie in (0.5, 1)."
+    End If
+    If cutoff < 2 Then
+        Err.Raise CORE_ERR_INPUT, "CORE_Decay." & caller, "The cutoff must be at least 2 months."
+    End If
+    WindowIndex dates, estStart, estEnd, s, e, caller
+    CheckMonthly dates, s, e, caller
+    For t = s To e
+        If Not (bal(t) > 0) Then
+            Err.Raise CORE_ERR_DOMAIN, "CORE_Decay." & caller, "Balance must be positive in the window (" & _
+                      Format$(dates(t), "yyyy-mm-dd") & ")."
+        End If
+    Next t
+    n = e - s
+    If n < CORE_DEC_MIN_CHANGES Then
+        Err.Raise CORE_ERR_SAMPLE, "CORE_Decay." & caller, "Only " & n & " log changes; the minimum is " & _
+                  CORE_DEC_MIN_CHANGES & "."
+    End If
+
+    ' Map break dates to the positions of the log changes they end.
+    If breakCount < 0 Then Err.Raise CORE_ERR_INPUT, "CORE_Decay." & caller, "Negative break count."
+    ReDim breakIdx(1 To 1)
+    If breakCount = 0 Then Exit Sub
+    ReDim breakIdx(1 To breakCount)
+    For j = 1 To breakCount
+        breakIdx(j) = 0
+        For t = s + 1 To e
+            If dates(t) = breakDates(LBound(breakDates) + j - 1) Then breakIdx(j) = t - s
+        Next t
+        If breakIdx(j) = 0 Then
+            Err.Raise CORE_ERR_INPUT, "CORE_Decay." & caller, "Break date " & _
+                      Format$(breakDates(LBound(breakDates) + j - 1), "yyyy-mm-dd") & _
+                      " does not end a log change inside the estimation window."
+        End If
+        For i = 1 To j - 1
+            If breakIdx(i) = breakIdx(j) Then
+                Err.Raise CORE_ERR_INPUT, "CORE_Decay." & caller, "Duplicate break date."
+            End If
+        Next i
+    Next j
 End Sub
 
 

@@ -4,7 +4,7 @@
 
 ### Registered reference cases for every model, with independent provenance and tolerances
 
-[![Status](https://img.shields.io/badge/Cases-22_built%2C_14_registered-d97706?style=flat-square)](#register)
+[![Status](https://img.shields.io/badge/Cases-23_built%2C_14_registered-d97706?style=flat-square)](#register)
 [![Rule](https://img.shields.io/badge/Rule-no_self--validation-6f42c1?style=flat-square)](#provenance)
 
 </div>
@@ -120,7 +120,8 @@ statistical check, not a tolerance test.
 ### Decay
 
 Expected files are in [`tests/expected/decay/`](../../tests/expected/decay/), produced by
-[`make_expected.py`](../../tests/expected/decay/make_expected.py) from the fixtures in
+[`make_expected.py`](../../tests/expected/decay/make_expected.py), which takes `DEC-CENS-01` from
+[`censoring_case.py`](../../tests/expected/decay/censoring_case.py), from the fixtures in
 [`tests/fixtures/decay/`](../../tests/fixtures/decay/); each file records its tool versions,
 method, date and producer. I have not yet reviewed them (#36).
 
@@ -133,6 +134,7 @@ method, date and producer. I have not yet reviewed them (#36).
 | `DEC-CAP-01` | Overlay: core-share scaling and cutoff reduction for the maturity cap | Direct implementation of the overlay rules with the `REG-1` Table 2 caps, three segments | `abs 1e-8` | Built (VBA) |
 | `DEC-E2E-01` | Full fit with a break dummy on a 168-month generated series: parameters, profile, mean lives, Ljung–Box and Jarque–Bera diagnostics, empirical quantile, overlay and 12-horizon backtest | numpy `lstsq`; scipy `norm.ppf`, `chi2.sf`, `jarque_bera`, `skew`, `kurtosis`; numpy `quantile` (type 7) | `rel 1e-9` | Built (VBA) |
 | `DEC-ERR-01` | Rejected input raises the documented error: sample below 36 changes, unknown segment, currency outside the run allowlist or not upper case, confidence, cutoff, break outside the window or given as text, zero balance, non-month-end date, gap, non-monotone overlay path, zero balance at a backtest forecast origin | Hand construction | `exact` (error number) | Built (VBA) |
+| `DEC-CENS-01` | Censoring sensitivity ([decision 11](MODEL_CONTRACTS.md#decisions)): $\hat\mu$, $\hat\sigma$, MPA, non-core share and mean lives from $g^{\text{adj}}_t = \ln B_t - \ln(B_{t-1} - W_{t-1})$ on the `DEC-E2E-01` series with censored last balances at seven month ends, one feeding the break and one at the origin, which must not enter; zero censored balances reproduce the fit exactly; a censored balance at the break moves only the break coefficient; a negative balance, one not below $B_t$ or a misaligned series is rejected | Contract formula evaluated by [`censoring_case.py`](../../tests/expected/decay/censoring_case.py), standard library only (`math.fsum`, closed-form OLS with an impulse dummy, `statistics.NormalDist`) | `rel 1e-9`; properties `exact` and `rel 1e-12` | Built (VBA) |
 
 ### Common
 

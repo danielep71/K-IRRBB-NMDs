@@ -12,7 +12,7 @@ Option Private Module
 Public Function TEST_DecayExpected() As Variant
     ' (n, 1 To 5): case ID, key, expected value, tolerance kind, epsilon.
     Dim v() As Variant
-    ReDim v(1 To 615, 1 To 5)
+    ReDim v(1 To 628, 1 To 5)
     ExpectedPart1 v
     ExpectedPart2 v
     ExpectedPart3 v
@@ -657,12 +657,25 @@ Private Sub ExpectedPart7(ByRef v() As Variant)
     v(613, 1) = "OOS-SCORE-01": v(613, 2) = "pairs": v(613, 3) = Val("12.0"): v(613, 4) = "abs": v(613, 5) = Val("1E-12")
     v(614, 1) = "OOS-SCORE-01": v(614, 2) = "exceed": v(614, 3) = Val("3.0"): v(614, 4) = "abs": v(614, 5) = Val("1E-12")
     v(615, 1) = "OOS-SCORE-01": v(615, 2) = "rate": v(615, 3) = Val("0.25"): v(615, 4) = "abs": v(615, 5) = Val("1E-12")
+    v(616, 1) = "DEC-CENS-01": v(616, 2) = "mu_hat": v(616, 3) = Val("0.0035672788970926806"): v(616, 4) = "rel": v(616, 5) = Val("1E-09")
+    v(617, 1) = "DEC-CENS-01": v(617, 2) = "mu_star": v(617, 3) = Val("0.0"): v(617, 4) = "rel": v(617, 5) = Val("1E-09")
+    v(618, 1) = "DEC-CENS-01": v(618, 2) = "sigma": v(618, 3) = Val("0.009517173158675866"): v(618, 4) = "rel": v(618, 5) = Val("1E-09")
+    v(619, 1) = "DEC-CENS-01": v(619, 2) = "b0": v(619, 3) = Val("396098579.74"): v(619, 4) = "rel": v(619, 5) = Val("1E-09")
+    v(620, 1) = "DEC-CENS-01": v(620, 2) = "core": v(620, 3) = Val("387425225.4015229"): v(620, 4) = "rel": v(620, 5) = Val("1E-09")
+    v(621, 1) = "DEC-CENS-01": v(621, 2) = "noncore_share": v(621, 3) = Val("0.021896958944337408"): v(621, 4) = "rel": v(621, 5) = Val("1E-09")
+    v(622, 1) = "DEC-CENS-01": v(622, 2) = "mean_life": v(622, 3) = Val("102.36554000862908"): v(622, 4) = "rel": v(622, 5) = Val("1E-09")
+    v(623, 1) = "DEC-CENS-01": v(623, 2) = "core_mean_life": v(623, 3) = Val("104.634827573203"): v(623, 4) = "rel": v(623, 5) = Val("1E-09")
+    v(624, 1) = "DEC-CENS-01": v(624, 2) = "mpa12": v(624, 3) = Val("366855128.18072844"): v(624, 4) = "rel": v(624, 5) = Val("1E-09")
+    v(625, 1) = "DEC-CENS-01": v(625, 2) = "mpa60": v(625, 3) = Val("333674323.1882594"): v(625, 4) = "rel": v(625, 5) = Val("1E-09")
+    v(626, 1) = "DEC-CENS-01": v(626, 2) = "mpa120": v(626, 3) = Val("310793520.7281038"): v(626, 4) = "rel": v(626, 5) = Val("1E-09")
+    v(627, 1) = "DEC-CENS-01": v(627, 2) = "censored_total": v(627, 3) = Val("26400000.0"): v(627, 4) = "rel": v(627, 5) = Val("1E-09")
+    v(628, 1) = "DEC-CENS-01": v(628, 2) = "censored_months": v(628, 3) = Val("6.0"): v(628, 4) = "rel": v(628, 5) = Val("1E-09")
 End Sub
 
 Public Function TEST_DecayInputs() As Variant
     ' (n, 1 To 3): case ID, key, value (Double, Date or String).
     Dim v() As Variant
-    ReDim v(1 To 63, 1 To 3)
+    ReDim v(1 To 84, 1 To 3)
     v(1, 1) = "DEC-LOG-01": v(1, 2) = "break_dates[0]": v(1, 3) = DateSerial(2025, 5, 31)
     v(2, 1) = "DEC-MPA-01": v(2, 2) = "b0": v(2, 3) = Val("1000000.0")
     v(3, 1) = "DEC-MPA-01": v(3, 2) = "mu_star": v(3, 3) = Val("-0.0015")
@@ -726,6 +739,27 @@ Public Function TEST_DecayInputs() As Variant
     v(61, 1) = "OOS-SCORE-01": v(61, 2) = "z": v(61, 3) = Val("-2.0")
     v(62, 1) = "OOS-SCORE-01": v(62, 2) = "confidence": v(62, 3) = Val("0.99")
     v(63, 1) = "OOS-SCORE-01": v(63, 2) = "max_horizon": v(63, 3) = Val("3.0")
+    v(64, 1) = "DEC-CENS-01": v(64, 2) = "segment": v(64, 3) = "RET_TX"
+    v(65, 1) = "DEC-CENS-01": v(65, 2) = "currency": v(65, 3) = "EUR"
+    v(66, 1) = "DEC-CENS-01": v(66, 2) = "est_start": v(66, 3) = DateSerial(2012, 1, 31)
+    v(67, 1) = "DEC-CENS-01": v(67, 2) = "est_end": v(67, 3) = DateSerial(2022, 12, 31)
+    v(68, 1) = "DEC-CENS-01": v(68, 2) = "break_dates[0]": v(68, 3) = DateSerial(2020, 3, 31)
+    v(69, 1) = "DEC-CENS-01": v(69, 2) = "confidence": v(69, 3) = Val("0.99")
+    v(70, 1) = "DEC-CENS-01": v(70, 2) = "cutoff": v(70, 3) = Val("120.0")
+    v(71, 1) = "DEC-CENS-01": v(71, 2) = "censored[0].date": v(71, 3) = DateSerial(2013, 9, 30)
+    v(72, 1) = "DEC-CENS-01": v(72, 2) = "censored[0].balance": v(72, 3) = Val("6000000.0")
+    v(73, 1) = "DEC-CENS-01": v(73, 2) = "censored[1].date": v(73, 3) = DateSerial(2015, 9, 30)
+    v(74, 1) = "DEC-CENS-01": v(74, 2) = "censored[1].balance": v(74, 3) = Val("3000000.0")
+    v(75, 1) = "DEC-CENS-01": v(75, 2) = "censored[2].date": v(75, 3) = DateSerial(2018, 2, 28)
+    v(76, 1) = "DEC-CENS-01": v(76, 2) = "censored[2].balance": v(76, 3) = Val("4000000.0")
+    v(77, 1) = "DEC-CENS-01": v(77, 2) = "censored[3].date": v(77, 3) = DateSerial(2019, 12, 31)
+    v(78, 1) = "DEC-CENS-01": v(78, 2) = "censored[3].balance": v(78, 3) = Val("3500000.0")
+    v(79, 1) = "DEC-CENS-01": v(79, 2) = "censored[4].date": v(79, 3) = DateSerial(2020, 2, 29)
+    v(80, 1) = "DEC-CENS-01": v(80, 2) = "censored[4].balance": v(80, 3) = Val("6900000.0")
+    v(81, 1) = "DEC-CENS-01": v(81, 2) = "censored[5].date": v(81, 3) = DateSerial(2022, 11, 30)
+    v(82, 1) = "DEC-CENS-01": v(82, 2) = "censored[5].balance": v(82, 3) = Val("3000000.0")
+    v(83, 1) = "DEC-CENS-01": v(83, 2) = "censored[6].date": v(83, 3) = DateSerial(2022, 12, 31)
+    v(84, 1) = "DEC-CENS-01": v(84, 2) = "censored[6].balance": v(84, 3) = Val("11900000.0")
     TEST_DecayInputs = v
 End Function
 

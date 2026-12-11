@@ -100,6 +100,20 @@ Use only the categories needed by a release.
 > named in [`RELEASING.md`](RELEASING.md#current-status); changes to `main`
 > need my explicit instruction.
 
+### Added
+
+- `IRRBB_DecayCensoringSensitivity`, the censoring sensitivity of decision 11
+  (#36): with the same window, breaks, confidence and cutoff as
+  `IRRBB_DecayFit`, it removes the censored last balances of the lineage
+  (`IRRBB_ImportOutcomes`, "Censored last balance") from the following
+  month's change and reports $\hat\mu$, $\mu^{*}$, $\hat\sigma$, the MPA
+  path, the non-core share and the mean lives, labeled a sensitivity. The
+  fit, its profile and the overlay are unchanged. `CORE_DecayFit` and the
+  new `CORE_DecaySensitivity` share their input checks; the fit's results
+  and error numbers are unchanged. New case `DEC-CENS-01`, with expected
+  values from `tests/expected/decay/censoring_case.py` (standard library
+  only); `docs/PUBLIC_API.txt` records the new entry point and its enum.
+
 ### Changed
 
 - After the v0.2.0 release, `release/v0.3.0` is the active branch: the
@@ -115,7 +129,7 @@ Use only the categories needed by a release.
   IRRBB behavioral assumptions are out of scope.
 - The decay contract records the decisions of #36 as decisions 11 to 15 of
   `MODEL_CONTRACTS.md`: censored disappearances stay in the series as
-  supplied, with a censoring sensitivity reported (not yet built); a break
+  supplied, with a censoring sensitivity reported (built since, below); a break
   dated $D$ applies to the log change ending at $D$; the median path is the
   prudential $B_{t_0}\exp(\mu^{*} h)$; the diagnostics and boundaries are
   fixed as implemented; the standard backtest horizons are 1 to 12. The

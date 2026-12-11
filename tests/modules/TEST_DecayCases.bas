@@ -29,6 +29,7 @@ Public Sub TEST_RunDecayCase(ByVal caseId As String)
         Case "DEC-CAP-01": CaseCap
         Case "DEC-E2E-01": CaseEndToEnd
         Case "DEC-ERR-01": CaseErrors
+        Case "DEC-CENS-01": CaseCensoring
         Case "OOS-FREEZE-01": CaseFreeze
         Case "OOS-LEAK-01": CaseLeak
         Case "OOS-SCORE-01": CaseScore
@@ -292,6 +293,83 @@ Private Sub CaseErrors()
 End Sub
 
 
+Private Sub CaseCensoring()
+    Const C As String = "DEC-CENS-01"
+    Dim dates() As Date, bal() As Double, w() As Double, w2() As Double, i As Long, j As Long, n As Long
+    Dim sens() As Double, mpaAdj() As Double, s0() As Double, m0() As Double, sb() As Double, mb() As Double
+    Dim fit() As Double, mpa() As Double, runoff() As Double, median() As Double
+    Dim kappa() As Double, resid() As Double, diag() As Double, same As Boolean, near As Boolean
+
+    TEST_FixtureRetTx dates, bal
+    n = UBound(dates)
+    ReDim w(1 To n)
+    For j = 0 To 6
+        For i = 1 To n
+            If dates(i) = InputValue(C, "censored[" & j & "].date") Then
+                w(i) = InputValue(C, "censored[" & j & "].balance")
+            End If
+        Next i
+    Next j
+    Sensitivity C, dates, bal, w, sens, mpaAdj
+    Check C, "mu_hat", sens(IRRBB_DS_MU_HAT)
+    Check C, "mu_star", sens(IRRBB_DS_MU_STAR)
+    Check C, "sigma", sens(IRRBB_DS_SIGMA)
+    Check C, "b0", sens(IRRBB_DS_B0)
+    Check C, "core", sens(IRRBB_DS_CORE)
+    Check C, "noncore_share", sens(IRRBB_DS_NONCORE_SHARE)
+    Check C, "mean_life", sens(IRRBB_DS_MEANLIFE)
+    Check C, "core_mean_life", sens(IRRBB_DS_CORE_MEANLIFE)
+    Check C, "mpa12", mpaAdj(12)
+    Check C, "mpa60", mpaAdj(60)
+    Check C, "mpa120", mpaAdj(120)
+    Check C, "censored_total", sens(IRRBB_DS_CENSORED_TOTAL)
+    Check C, "censored_months", sens(IRRBB_DS_CENSORED_MONTHS)
+    TEST_AssertTrue C, "MPA(1) of the path equals the reported core", mpaAdj(1) = sens(IRRBB_DS_CORE)
+    TEST_AssertTrue C, "sensitivity layout matches core", IRRBB_DS_CENSORED_MONTHS = CORE_DS_CENSORED_MONTHS And _
+                    IRRBB_DS_CORE = CORE_DS_CORE And UBound(sens) = CORE_DS_COUNT
+
+    ' With no censored balance the sensitivity is the fit itself.
+    FitRetTx dates, bal, fit, mpa, runoff, median, kappa, resid, diag
+    ReDim w2(1 To n)
+    Sensitivity C, dates, bal, w2, s0, m0
+    same = s0(IRRBB_DS_MU_HAT) = fit(IRRBB_DF_MU_HAT) And s0(IRRBB_DS_SIGMA) = fit(IRRBB_DF_SIGMA) And _
+           s0(IRRBB_DS_CORE) = fit(IRRBB_DF_CORE) And s0(IRRBB_DS_MEANLIFE) = fit(IRRBB_DF_MEANLIFE) And _
+           s0(IRRBB_DS_CORE_MEANLIFE) = fit(IRRBB_DF_CORE_MEANLIFE) And s0(IRRBB_DS_CENSORED_MONTHS) = 0
+    For i = 0 To UBound(mpa)
+        If m0(i) <> mpa(i) Then same = False
+    Next i
+    TEST_AssertTrue C, "zero censored balances reproduce the fit exactly", same
+
+    ' A censored balance feeding the break's log change moves only the break coefficient.
+    TEST_FixtureRetTx dates, bal
+    ReDim w2(1 To n)
+    For i = 1 To n
+        If dates(i) = DateSerial(2020, 2, 29) Then w2(i) = InputValue(C, "censored[4].balance")
+    Next i
+    Sensitivity C, dates, bal, w2, sb, mb
+    near = Abs(sb(IRRBB_DS_MU_HAT) - s0(IRRBB_DS_MU_HAT)) <= 0.000000000001 * Abs(s0(IRRBB_DS_MU_HAT)) And _
+           Abs(sb(IRRBB_DS_SIGMA) - s0(IRRBB_DS_SIGMA)) <= 0.000000000001 * s0(IRRBB_DS_SIGMA) And _
+           Abs(sb(IRRBB_DS_CORE) - s0(IRRBB_DS_CORE)) <= 0.000000000001 * s0(IRRBB_DS_CORE)
+    TEST_AssertTrue C, "a censored balance at the break leaves mu, sigma and the core unchanged", near
+    TEST_AssertTrue C, "the break month is still counted", sb(IRRBB_DS_CENSORED_MONTHS) = 1
+
+    ' Boundaries: W(origin) is not used; W(t) must be at least 0 and below B(t) where it is used.
+    TEST_FixtureRetTx dates, bal
+    ReDim w2(1 To n)
+    For i = 1 To n
+        If dates(i) = InputValue(C, "est_end") Then w2(i) = bal(i) * 2
+    Next i
+    TEST_AssertError C, "a censored balance at the origin is not used", SensitivityError(C, dates, bal, w2), 0
+    ReDim w2(1 To n)
+    w2(50) = -1
+    TEST_AssertError C, "negative censored balance", SensitivityError(C, dates, bal, w2), CORE_ERR_INPUT
+    w2(50) = bal(50)
+    TEST_AssertError C, "censored balance equal to the balance", SensitivityError(C, dates, bal, w2), CORE_ERR_DOMAIN
+    ReDim w2(1 To n - 1)
+    TEST_AssertError C, "censored balances not aligned", SensitivityError(C, dates, bal, w2), CORE_ERR_INPUT
+End Sub
+
+
 Private Sub CaseFreeze()
     Const C As String = "OOS-FREEZE-01"
     Dim dates() As Date, bal() As Double, fit() As Double, mpa() As Double, runoff() As Double
@@ -447,6 +525,25 @@ Private Function FitError(ByVal segment As String, ByVal currencyCode As String,
     IRRBB_DecayFit segment, currencyCode, dates, bal, estStart, estEnd, breaks, confidence, cutoff, _
                    fit, mpa, runoff, median, kappa, resid, diag
     FitError = Err.Number
+    On Error GoTo 0
+End Function
+
+
+Private Sub Sensitivity(ByVal caseId As String, ByRef dates() As Date, ByRef bal() As Double, ByRef w() As Double, _
+                        ByRef sens() As Double, ByRef mpaAdj() As Double)
+    IRRBB_DecayCensoringSensitivity CStr(InputValue(caseId, "segment")), CStr(InputValue(caseId, "currency")), _
+                                    dates, bal, w, InputValue(caseId, "est_start"), InputValue(caseId, "est_end"), _
+                                    Array(InputValue(caseId, "break_dates[0]")), InputValue(caseId, "confidence"), _
+                                    CLng(InputValue(caseId, "cutoff")), sens, mpaAdj
+End Sub
+
+
+Private Function SensitivityError(ByVal caseId As String, ByRef dates() As Date, ByRef bal() As Double, _
+                                  ByRef w() As Double) As Long
+    Dim sens() As Double, mpaAdj() As Double
+    On Error Resume Next
+    Sensitivity caseId, dates, bal, w, sens, mpaAdj
+    SensitivityError = Err.Number
     On Error GoTo 0
 End Function
 

@@ -286,7 +286,12 @@ confidence level?
    log changes become $g^{\text{adj}}_t = \ln B_t - \ln(B_{t-1} - W_{t-1})$,
    and the MPA, the non-core share and the mean lives are recomputed from them,
    labeled as a sensitivity. The fitted parameters and the profile remain
-   those of the series as supplied.
+   those of the series as supplied. The window, breaks, confidence and cutoff
+   are those of the fit; $W_{t-1}$ enters for $t - 1$ from $T_s$ to the month
+   before the origin, so $0 \le W_{t-1} < B_{t-1}$ is required there and the
+   value at the origin is not used. `IRRBB_DecayCensoringSensitivity` computes
+   it and also reports the censored total used and the number of month ends
+   with a censored balance.
 2. **Log changes** for consecutive month ends with $B > 0$:
 
    $$g_t = \ln B_t - \ln B_{t-1}$$
