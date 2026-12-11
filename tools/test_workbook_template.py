@@ -289,7 +289,7 @@ class Template(unittest.TestCase):
             self.assertEqual(self.number("DecayExample", f"C{row}"), censored.get(item["as_of_date"]))
         self.assertIsNone(self.number("DecayExample", f"A{24 + len(series)}"))
         inputs = e2e["inputs"]
-        settings = [self.value("DecayExample", "B6"), self.value("DecayExample", "B7")]
+        settings: list[str | float | None] = [self.value("DecayExample", "B6"), self.value("DecayExample", "B7")]
         settings += [self.number("DecayExample", f"B{row}") for row in range(8, 15)]
         days = [(date.fromisoformat(inputs[k]) - epoch).days for k in ("est_start", "est_end", "test_end")]
         self.assertEqual(settings, [inputs["segment"], inputs["currency"], *days, inputs["confidence"],

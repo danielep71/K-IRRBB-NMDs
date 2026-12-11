@@ -157,7 +157,7 @@ VALIDATIONS = [
 # balances, so a run of the example reproduces those two reference cases.
 EXAMPLE_SERIES = ROOT / "tests" / "fixtures" / "decay" / "dec_series_ret_tx.csv"
 EXAMPLE_CENSORED = ROOT / "tests" / "expected" / "decay" / "DEC-CENS-01.json"
-EXAMPLE_SETTINGS = [
+EXAMPLE_SETTINGS: list[tuple[str, str | float | date, int, str]] = [
     ("Segment", "RET_TX", INPUT, "Segment code of the data contract."),
     ("Currency", "EUR", INPUT, "ISO 4217 code in the run allowlist."),
     ("Estimation start", date(2012, 1, 31), INPUT_DATE, "First month end of the estimation window."),
