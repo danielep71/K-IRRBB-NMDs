@@ -37,36 +37,24 @@ def pv(name: str, value: object) -> PropertyValue:
     return p
 
 
-def example_differences(root: Path, cells: Any) -> dict[str, list[float]]:
-    """Example outputs against the expected files of DEC-E2E-01 and DEC-CENS-01: the keys outside rel 1e-9."""
-    expected = root / "tests" / "expected" / "decay"
-    e2e = json.loads((expected / "DEC-E2E-01.json").read_text(encoding="ascii"))["expected"]
-    cens = json.loads((expected / "DEC-CENS-01.json").read_text(encoding="ascii"))["expected"]
-    fit = [r[0] for r in cells("DecayExample", "M6:M21")]
-    overlay = [r[0] for r in cells("DecayExample", "P6:P17")]
-    sens = [r[0] for r in cells("DecayExample", "S6:S15")]
-    profile = cells("DecayExample", "E24:J144")
-    pairs = {"mu_hat": (fit[0], e2e["mu_hat"]), "mu_star": (fit[1], e2e["mu_star"]), "sigma": (fit[2], e2e["sigma"]),
-             "z": (fit[3], e2e["z"]), "n": (fit[4], e2e["n"]), "kappa": (fit[6], e2e["kappa"]),
-             "b0": (fit[7], e2e["b0"]), "mpa1": (fit[8], e2e["mpa1"]), "noncore_share": (fit[9], e2e["noncore_share"]),
-             "mean_life": (fit[10], e2e["mean_life"]), "core_mean_life": (fit[11], e2e["core_mean_life"]),
-             "lb_p": (fit[12], e2e["lb_p"]), "jb_p": (fit[13], e2e["jb_p"]), "emp_q": (fit[14], e2e["emp_q"]),
-             "ov_cutoff": (overlay[5], e2e["ov_cutoff"]), "ov_core_mean_life": (overlay[6], e2e["ov_core_mean_life"]),
-             "bt_origins": (overlay[7], e2e["bt_origins"]), "bt_pairs": (overlay[8], e2e["bt_pairs"]),
-             "bt_exceed": (overlay[9], e2e["bt_exceed"]), "bt_rate": (overlay[10], e2e["bt_rate"]),
-             "mpa12": (profile[12][1], e2e["mpa12"]), "mpa120": (profile[120][1], e2e["mpa120"]),
-             "ov_overnight": (profile[0][4], e2e["ov_overnight"]),
-             "sens_mu_hat": (sens[0], cens["mu_hat"]), "sens_sigma": (sens[2], cens["sigma"]),
-             "sens_core": (sens[4], cens["core"]), "sens_noncore_share": (sens[5], cens["noncore_share"]),
-             "sens_mean_life": (sens[6], cens["mean_life"]), "sens_core_mean_life": (sens[7], cens["core_mean_life"]),
-             "sens_censored_total": (sens[8], cens["censored_total"]),
-             "sens_censored_months": (sens[9], cens["censored_months"]),
-             "sens_mpa120": (profile[120][5], cens["mpa120"])}
-    bad = {}
-    for key, (actual, want) in pairs.items():
-        if not isinstance(actual, float) or abs(actual - want) > 1e-9 * max(abs(want), 1e-300):
-            bad[key] = [actual, want]
-    return bad
+def example_differences(root: Path, cells: Any) -> dict[str, list[float | None]]:
+    """Example outputs against the expected files of DEC-E2E-01 and DEC-CENS-01, by the
+    rule the Excel evidence check applies: the keys outside the files' tolerance."""
+    sys.path.insert(0, str(root / "tools"))
+    import excel_evidence as ev
+
+    decay, eps = {}, 0.0
+    for source, case in (("e2e", "DEC-E2E-01"), ("cens", "DEC-CENS-01")):
+        data = json.loads((root / ev.DECAY_EXPECTED / f"{case}.json").read_text(encoding="ascii"))
+        decay[source] = data["expected"]
+        eps = max(eps, float(data["tolerance"]["eps"]))
+
+    def numbers(ref: str) -> list[list[float | None]]:
+        return [[v if isinstance(v, float) else None for v in row] for row in cells("DecayExample", ref)]
+
+    areas = {"FIT": numbers("M6:M21"), "OVERLAY": numbers("P6:P17"), "SENSITIVITY": numbers("S6:S15"),
+             "PROFILE": numbers("E24:J144")}
+    return ev.example_differences(areas, decay, eps)
 
 
 def main() -> int:

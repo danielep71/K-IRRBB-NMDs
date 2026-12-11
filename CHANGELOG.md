@@ -135,6 +135,13 @@ Use only the categories needed by a release.
   earlier template has no `DecayExample` sheet: `WB-LAYOUT-01` fails there,
   and synchronizing its sheet code stops at the missing `shDecayExample`.
   Start from the regenerated template, or synchronize with `-SkipSheets`.
+- `Certify-IRRBB.ps1` also presses **Run decay example** and records the
+  example's run information, fit, overlay, sensitivity and profile in
+  `buttons.log`. The evidence check requires `COMPLETE - DECAY EXAMPLE RUN`,
+  no primary or cleanup error, and 32 output values equal to the expected
+  values of `DEC-E2E-01` and `DEC-CENS-01` within their relative tolerance
+  ($10^{-9}$); a candidate without the button is not expected to press it.
+  `lo_smoke.py` compares the example by the same rule.
 
 - After the v0.2.0 release, `release/v0.3.0` is the active branch: the
   Dependabot updates target it, the `[Unreleased]` comparison uses it and

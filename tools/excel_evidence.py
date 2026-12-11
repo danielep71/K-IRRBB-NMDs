@@ -37,8 +37,10 @@ STAGES = ("template", "build", "references", "compile", "smoke", "failure_path",
           "timing", "cleanup", "synchronize", "synchronize_failure", "round_trip")
 DEV_BUILDER = "tools/devbuild/build_dev_workbook.py"
 # The buttons the session presses, in order, and the status each must leave. The
-# file-choice buttons open a dialog, so only their wiring is checked.
-PRESSES = ("Import data", "Run tests")
+# file-choice buttons open a dialog, so only their wiring is checked. A candidate
+# whose development workbook has no such button (Run decay example before #36) is
+# not expected to press it.
+PRESSES = ("Import data", "Run tests", "Run decay example")
 # A button's macro must be in the workbook itself: its OnAction names no workbook, the
 # file format's "this workbook" ([0]) or the development workbook the session builds.
 DEV_WORKBOOK = "IRRBB_Dev.xlsm"
@@ -59,6 +61,30 @@ REFERENCES = (re.compile(r"^Visual Basic [Ff]or Applications$"),
               re.compile(r"^Microsoft Office \d+\.\d+ Object Library$"))
 COMPLETE = "COMPLETE - ALL EXECUTED CASES PASSED"
 ACCEPTED = "COMPLETE - IMPORT ACCEPTED"
+EXAMPLE_COMPLETE = "COMPLETE - DECAY EXAMPLE RUN"
+PRESS_STATUS = {"Import data": ACCEPTED, "Run tests": COMPLETE, "Run decay example": EXAMPLE_COMPLETE}
+# The decay example's outputs checked against the expected files of DEC-E2E-01 ("e2e")
+# and DEC-CENS-01 ("cens"): (area, row, column, file, key). FIT, OVERLAY and SENSITIVITY
+# are the one-column names DecayExample_Fit, _Overlay and _Sensitivity, 0-based;
+# PROFILE is DecayExample_Profile by month h (row) and column.
+DECAY_EXPECTED = "tests/expected/decay"
+EXAMPLE_VALUES = (
+    ("FIT", 0, 0, "e2e", "mu_hat"), ("FIT", 1, 0, "e2e", "mu_star"), ("FIT", 2, 0, "e2e", "sigma"),
+    ("FIT", 3, 0, "e2e", "z"), ("FIT", 4, 0, "e2e", "n"), ("FIT", 6, 0, "e2e", "kappa"), ("FIT", 7, 0, "e2e", "b0"),
+    ("FIT", 8, 0, "e2e", "mpa1"), ("FIT", 9, 0, "e2e", "noncore_share"), ("FIT", 10, 0, "e2e", "mean_life"),
+    ("FIT", 11, 0, "e2e", "core_mean_life"), ("FIT", 12, 0, "e2e", "lb_p"), ("FIT", 13, 0, "e2e", "jb_p"),
+    ("FIT", 14, 0, "e2e", "emp_q"),
+    ("OVERLAY", 5, 0, "e2e", "ov_cutoff"), ("OVERLAY", 6, 0, "e2e", "ov_core_mean_life"),
+    ("OVERLAY", 7, 0, "e2e", "bt_origins"), ("OVERLAY", 8, 0, "e2e", "bt_pairs"),
+    ("OVERLAY", 9, 0, "e2e", "bt_exceed"), ("OVERLAY", 10, 0, "e2e", "bt_rate"),
+    ("PROFILE", 12, 1, "e2e", "mpa12"), ("PROFILE", 120, 1, "e2e", "mpa120"), ("PROFILE", 0, 4, "e2e", "ov_overnight"),
+    ("SENSITIVITY", 0, 0, "cens", "mu_hat"), ("SENSITIVITY", 2, 0, "cens", "sigma"), ("SENSITIVITY", 4, 0, "cens", "core"),
+    ("SENSITIVITY", 5, 0, "cens", "noncore_share"), ("SENSITIVITY", 6, 0, "cens", "mean_life"),
+    ("SENSITIVITY", 7, 0, "cens", "core_mean_life"), ("SENSITIVITY", 8, 0, "cens", "censored_total"),
+    ("SENSITIVITY", 9, 0, "cens", "censored_months"), ("PROFILE", 120, 5, "cens", "mpa120"),
+)
+# DecayExample_Info rows B16:B21, 0-based.
+EXAMPLE_PRIMARY, EXAMPLE_CLEANUP = 4, 5
 FAILURE_RUNS = ("TEST_Harness.TEST_RunTestsWithInjectedFailures", "TEST_Harness.RunTests",
                 "TEST_Harness.TEST_RunTestsWithWriteFault", "TEST_Harness.RunTests")
 INJECTED = {"HARN-OUT-01": "FAIL", "DATA-CODES-01": "ERROR"}
@@ -110,6 +136,10 @@ class Expected:
     pages: dict[str, str] = field(default_factory=dict)
     prints: dict[str, str] = field(default_factory=dict)
     buttons: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    # The "expected" blocks and tolerance of DEC-E2E-01 and DEC-CENS-01, when the
+    # candidate has the decay example button.
+    decay: dict[str, dict[str, float]] = field(default_factory=dict)
+    decay_eps: float = 0.0
 
     @property
     def counts_line(self) -> str:
@@ -227,13 +257,23 @@ def expected(root: Path, sha: str) -> Expected:
     dropdowns = {f"{sheet}!{cell}": f"True|{rule}" for sheet, area, kind, rule, *_ in template.VALIDATIONS
                  if kind == "list" for cell in _cells(area)}
     pages, prints = package_layout(blob(root, sha, TEMPLATE))
+    buttons = _buttons(root, sha)
+    decay: dict[str, dict[str, float]] = {}
+    eps = 0.0
+    if any(label == "Run decay example" for rows in buttons.values() for label, _ in rows):
+        for source, case in (("e2e", "DEC-E2E-01"), ("cens", "DEC-CENS-01")):
+            data = json.loads(blob(root, sha, f"{DECAY_EXPECTED}/{case}.json"))
+            if data["tolerance"]["kind"] != "rel":
+                raise EvidenceError(f"{case} has no relative tolerance")
+            decay[source] = data["expected"]
+            eps = max(eps, float(data["tolerance"]["eps"]))
     return Expected(registry=registry, sheets=sheets, names=names, validated=validated,
                     totals=len(summary["totals"]),
                     differ_errors=[(e["line"], e["code"]) for e in differ["errors"]],
                     control_sha=sha256(blob(root, sha, f"{FIXTURES}/control_totals.csv")),
                     sources=sources, tabs={s.name: s.tab_color.upper() for s in template.SHEETS},
                     strips=strips, dropdowns=dropdowns, pages=pages, prints=prints,
-                    buttons=_buttons(root, sha))
+                    buttons=buttons, decay=decay, decay_eps=eps)
 
 
 # ----------------------------------------------------------------------------
@@ -404,15 +444,57 @@ def judge_buttons(lines: Lines, exp: Expected) -> list[str]:
     for macro in sorted({m for rows in exp.buttons.values() for _, m in rows}):
         if not re.fullmatch(r"\w+\|1", macros.get(macro, "")):
             reasons.append(f"{macro} is not a procedure of a standard module")
+    labels = {label for rows in exp.buttons.values() for label, _ in rows}
+    wanted = [label for label in PRESSES if label in labels]
     presses = blocks(lines, "PRESS")
-    if [one(b, "PRESS") for b in presses] != list(PRESSES):
-        return reasons + ["the Import data and Run tests buttons were not pressed in that order"]
-    for block, want in zip(presses, (ACCEPTED, COMPLETE), strict=True):
-        label = one(block, "PRESS")
+    if [one(b, "PRESS") for b in presses] != wanted:
+        return reasons + [f"the {', '.join(wanted)} buttons were not pressed in that order"]
+    for block in presses:
+        label = str(one(block, "PRESS"))
+        want = PRESS_STATUS[label]
         reasons += [f"{label}: {r}" for r in _state(block)]
         if one(block, "STATUS") != want:
             reasons.append(f"{label}: status {one(block, 'STATUS')!r}, expected {want!r}")
         reasons += [f"{label}: run error: {e}" for e in values(block, "ERROR")]
+        if label == "Run decay example":
+            reasons += [f"{label}: {r}" for r in judge_example(block, exp)]
+    return reasons
+
+
+def _number(text: str | None) -> float | None:
+    try:
+        return float(text) if text else None
+    except ValueError:
+        return None
+
+
+def example_differences(areas: dict[str, list[list[float | None]]], decay: dict[str, dict[str, float]],
+                        eps: float) -> dict[str, list[float | None]]:
+    """The decay example's outputs outside the relative tolerance of their expected
+    values: "file.key" -> [actual, expected]. areas maps FIT, OVERLAY, SENSITIVITY and
+    PROFILE to their rows of numbers, None where a cell is empty or not a number."""
+    bad: dict[str, list[float | None]] = {}
+    for area, row, column, source, key in EXAMPLE_VALUES:
+        rows = areas.get(area, [])
+        actual = rows[row][column] if row < len(rows) and column < len(rows[row]) else None
+        want = float(decay[source][key])
+        if actual is None or abs(actual - want) > eps * max(abs(want), 1e-300):
+            bad[f"{source}.{key}"] = [actual, want]
+    return bad
+
+
+def judge_example(block: Lines, exp: Expected) -> list[str]:
+    """The decay example run: no error kept on DecayExample_Info, and its outputs equal
+    to the expected values of DEC-E2E-01 and DEC-CENS-01."""
+    info = values(block, "INFO")
+    if len(info) != 6:
+        return [f"{len(info)} run information values recorded, expected 6"]
+    reasons = [f"{what} error kept: {info[i]}" for what, i in (("primary", EXAMPLE_PRIMARY),
+                                                                  ("cleanup", EXAMPLE_CLEANUP)) if info[i]]
+    areas = {area: [[_number(v)] for v in values(block, area)] for area in ("FIT", "OVERLAY", "SENSITIVITY")}
+    areas["PROFILE"] = [[_number(v) for v in row.split("|")] for row in values(block, "PROFILE")]
+    for key, (actual, want) in example_differences(areas, exp.decay, exp.decay_eps).items():
+        reasons.append(f"{key} is {actual}, expected {want} (rel {exp.decay_eps:g})")
     return reasons
 
 
