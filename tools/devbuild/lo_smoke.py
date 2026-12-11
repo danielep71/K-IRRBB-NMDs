@@ -8,9 +8,10 @@ TEST_Harness.RunTests, plants a stale row in the result tables, runs it again to
 check that previous results are withdrawn, runs it with one injected failing
 assertion and one injected error (both must show, and a normal rerun must
 withdraw them), runs it once more with every results write failing (both
-errors must be kept), runs the decay example with valid and then invalid input
-when the workbook has its sheet (outputs must be withdrawn) and prints a JSON
-summary. Needs
+errors must be kept), runs the decay example with the template's settings
+(its results must equal the expected files of DEC-E2E-01 and DEC-CENS-01)
+and then with invalid input (it must fail with every result withdrawn), and
+prints a JSON summary. Needs
 LibreOffice and python3-uno. LibreOffice is NOT Excel: this is never Excel
 evidence (docs/EXCEL_EVIDENCE.md), only an early warning for runtime defects.
 """
@@ -34,6 +35,38 @@ def pv(name: str, value: object) -> PropertyValue:
     p.Name = name
     p.Value = value
     return p
+
+
+def example_differences(root: Path, cells: Any) -> dict[str, list[float]]:
+    """Example outputs against the expected files of DEC-E2E-01 and DEC-CENS-01: the keys outside rel 1e-9."""
+    expected = root / "tests" / "expected" / "decay"
+    e2e = json.loads((expected / "DEC-E2E-01.json").read_text(encoding="ascii"))["expected"]
+    cens = json.loads((expected / "DEC-CENS-01.json").read_text(encoding="ascii"))["expected"]
+    fit = [r[0] for r in cells("DecayExample", "M6:M21")]
+    overlay = [r[0] for r in cells("DecayExample", "P6:P17")]
+    sens = [r[0] for r in cells("DecayExample", "S6:S15")]
+    profile = cells("DecayExample", "E24:J144")
+    pairs = {"mu_hat": (fit[0], e2e["mu_hat"]), "mu_star": (fit[1], e2e["mu_star"]), "sigma": (fit[2], e2e["sigma"]),
+             "z": (fit[3], e2e["z"]), "n": (fit[4], e2e["n"]), "kappa": (fit[6], e2e["kappa"]),
+             "b0": (fit[7], e2e["b0"]), "mpa1": (fit[8], e2e["mpa1"]), "noncore_share": (fit[9], e2e["noncore_share"]),
+             "mean_life": (fit[10], e2e["mean_life"]), "core_mean_life": (fit[11], e2e["core_mean_life"]),
+             "lb_p": (fit[12], e2e["lb_p"]), "jb_p": (fit[13], e2e["jb_p"]), "emp_q": (fit[14], e2e["emp_q"]),
+             "ov_cutoff": (overlay[5], e2e["ov_cutoff"]), "ov_core_mean_life": (overlay[6], e2e["ov_core_mean_life"]),
+             "bt_origins": (overlay[7], e2e["bt_origins"]), "bt_pairs": (overlay[8], e2e["bt_pairs"]),
+             "bt_exceed": (overlay[9], e2e["bt_exceed"]), "bt_rate": (overlay[10], e2e["bt_rate"]),
+             "mpa12": (profile[12][1], e2e["mpa12"]), "mpa120": (profile[120][1], e2e["mpa120"]),
+             "ov_overnight": (profile[0][4], e2e["ov_overnight"]),
+             "sens_mu_hat": (sens[0], cens["mu_hat"]), "sens_sigma": (sens[2], cens["sigma"]),
+             "sens_core": (sens[4], cens["core"]), "sens_noncore_share": (sens[5], cens["noncore_share"]),
+             "sens_mean_life": (sens[6], cens["mean_life"]), "sens_core_mean_life": (sens[7], cens["core_mean_life"]),
+             "sens_censored_total": (sens[8], cens["censored_total"]),
+             "sens_censored_months": (sens[9], cens["censored_months"]),
+             "sens_mpa120": (profile[120][5], cens["mpa120"])}
+    bad = {}
+    for key, (actual, want) in pairs.items():
+        if not isinstance(actual, float) or abs(actual - want) > 1e-9 * max(abs(want), 1e-300):
+            bad[key] = [actual, want]
+    return bad
 
 
 def main() -> int:
@@ -107,15 +140,21 @@ def main() -> int:
         out["fault_status"], out["fault_primary"], out["fault_cleanup"] = status[0], status[7], status[8]
         out["fault_tables_empty"] = (not any(r[0] for r in cells("Checks", "A14:A514"))
                                      and not any(r[0] for r in cells("Checks", "H14:H3000")))
-        if doc.Sheets.hasByName("DecayExample"):
-            out["example_error"] = run("EX_DecayExample", "RunDecayExample")
-            out["example_status"] = cells("DecayExample", "B14:B14")[0][0]
-            example = doc.Sheets.getByName("DecayExample")
-            example.getCellRangeByName("B8").setValue(1.0)  # confidence 1: invalid input
-            run("EX_DecayExample", "RunDecayExample")
-            out["example_failure_path"] = {
-                "status": cells("DecayExample", "B14:B14")[0][0],
-                "outputs_withdrawn": all(v in ("", None) for r in cells("DecayExample", "F3:J17") for v in r)}
+        # The decay example with the template's settings reproduces DEC-E2E-01 and DEC-CENS-01;
+        # invalid input must end FAILED with every result withdrawn.
+        out["example_error"] = run("EX_DecayExample", "RunDecayExample")
+        out["example_status"] = cells("DecayExample", "B3:B3")[0][0]
+        out["example_info"] = [r[0] for r in cells("DecayExample", "B16:B21")]
+        out["example_differences"] = example_differences(root, cells)
+        example = doc.Sheets.getByName("DecayExample")
+        example.getCellRangeByName("B11").setValue(1.0)  # confidence 1: invalid input
+        out["example_failure_error"] = run("EX_DecayExample", "RunDecayExample")
+        out["example_failure_path"] = {
+            "status": cells("DecayExample", "B3:B3")[0][0],
+            "primary": cells("DecayExample", "B20:B20")[0][0],
+            "outputs_withdrawn": all(v in ("", None) for area in ("M6:M21", "P6:P17", "S6:S15", "E24:J1224",
+                                                                  "B16:B19")
+                                     for r in cells("DecayExample", area) for v in r)}
         doc.close(True)
         try:
             desk.terminate()

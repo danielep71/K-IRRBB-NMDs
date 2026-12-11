@@ -45,19 +45,24 @@ no function.
 | `Scenarios` | `shScenarios` | Output | VBA | Placeholder: scenario runs (v0.7.0) |
 | `Results` | `shResults` | Output | VBA | Placeholder: run results and export view (v0.8.0) |
 | `Checks` | `shChecks` | Output | VBA | Implemented: regression harness output in the development workbook (#8) |
+| `DecayExample` | `shDecayExample` | Example | Shared | Implemented: synthetic decay example run by EX_DecayExample (#36) |
 
 - **Order** is part of the contract; VBA refers to a sheet by its CodeName,
   never by its tab name or position.
-- **Examples are the one exception.** An example module in
-  `examples/modules/` demonstrates the public API on a sheet of its own that
-  is not part of this contract (`EX_DecayExample` reads a `DecayExample` sheet
-  the template does not have, #36), so it addresses that sheet by tab name and
-  literal cells. It never reads or writes a contract sheet or name. Production
-  and test code, the regression harness included, have no exception.
+- **The example sheet.** `DecayExample` holds the settings and a synthetic
+  series of one decay run. `EX_DecayExample` (`examples/modules/`) runs it
+  through the public API `IRRBB_Decay` only and, like production and test
+  code, reaches the sheet only through its defined names; it never reads or
+  writes another sheet or name. The series is the one of the reference case
+  `DEC-E2E-01`, with the censored last balances of `DEC-CENS-01`, so a run
+  with the template's settings reproduces those two cases. It is a
+  demonstration, not production data or a production result.
 - **Owner** is the only writer. *User* cells are typed by the user (or set by a
   picker VBA opens); *VBA* areas are written only by VBA; *Builder* is the
   build stamp written when the workbook is built from source; *Template* cells
-  are fixed by the template generator and change only with this contract.
+  are fixed by the template generator and change only with this contract. A
+  *Shared* sheet holds both User cells and VBA areas; its named areas say
+  which is which.
 - Every sheet starts with the `K-IRRBB-NMDs` brand strip in `A1` and its title in
   `A2`. The purpose is in `A3` on input/documentation sheets and `D3` on output
   sheets, leaving the output status in `B3`. Presentation merges never cover
@@ -92,7 +97,14 @@ addresses, so a layout change is one change here and in the generator.
 | `Checks_Cases` | `Checks!$A$14:$F$514` | VBA | Harness case table |
 | `Checks_Assertions` | `Checks!$H$14:$N$20014` | VBA | Harness assertion table |
 | `Checks_Info` | `Checks!$B$4:$B$11` | VBA | Harness run information: start, finish, source commit, host, case and assertion counts, primary and cleanup error |
-| `<Sheet>_Status` | `<Sheet>!$B$3` | VBA | Run status of each output sheet: `DataSummary`, `ModelParams`, `Calibration`, `Backtesting`, `Scenarios`, `Results`, `Checks` |
+| `DecayExample_Settings` | `DecayExample!$B$6:$B$14` | User | Segment, currency, estimation start and end (the origin), test window end, confidence, cutoff, declared break (optional) and backtest horizons |
+| `DecayExample_Info` | `DecayExample!$B$16:$B$21` | VBA | Finish time, model version, overlay label, the no-rate-input limitation, primary and cleanup error |
+| `DecayExample_Fit` | `DecayExample!$M$6:$M$21` | VBA | Fit and diagnostics, one value per label in column L |
+| `DecayExample_Overlay` | `DecayExample!$P$6:$P$17` | VBA | `REG-1` overlay and backtest summary, one value per label in column O |
+| `DecayExample_Sensitivity` | `DecayExample!$S$6:$S$15` | VBA | Censoring sensitivity ([decision 11](methodology/MODEL_CONTRACTS.md#decisions)), one value per label in column R |
+| `DecayExample_Data` | `DecayExample!$A$24:$C$1523` | User | Month end, aggregate balance and censored last balance (empty is 0), from the first row down to the first empty month end |
+| `DecayExample_Profile` | `DecayExample!$E$24:$J$1224` | VBA | Profile by month $h = 0, \dots, H$: MPA, prudential median, runoff, overlay bucket, MPA of the censoring sensitivity |
+| `<Sheet>_Status` | `<Sheet>!$B$3` | VBA | Run status of each output sheet and of the example sheet: `DataSummary`, `ModelParams`, `Calibration`, `Backtesting`, `Scenarios`, `Results`, `Checks`, `DecayExample` |
 
 The settings follow [`DATA_CONTRACT.md`](methodology/DATA_CONTRACT.md): the
 data window, the segment list and the rate series are part of the
@@ -107,8 +119,9 @@ read-only inputs ([`SECURITY.md`](../SECURITY.md#security-scope)).
 
 ## 🚦 Result status
 
-Every output sheet has a status cell (`<Sheet>_Status`, `B3`). **Only a status
-beginning `COMPLETE` marks that sheet's results as current.**
+Every output sheet, and the example sheet, has a status cell
+(`<Sheet>_Status`, `B3`). **Only a status beginning `COMPLETE` marks that
+sheet's results as current.**
 
 | Status | Meaning | Shown |
 | --- | --- | --- |
@@ -132,8 +145,9 @@ A run that writes a sheet:
    cleanup error, never one in place of the other.
 
 Invalid input therefore leaves no earlier result looking current. The harness
-follows this protocol on `Checks` (#8) and the import on `DataSummary`
-(`WB_ImportData`, #71); each later writer adopts it with the function that
+follows this protocol on `Checks` (#8), the import on `DataSummary`
+(`WB_ImportData`, #71) and the decay example on `DecayExample`
+(`RunDecayExample`, #36); each later writer adopts it with the function that
 writes its sheet. A table longer than its named area is cut at the area's
 last row and the cut is stated in the status block.
 
@@ -146,13 +160,16 @@ last row and the cut is stated in the status block.
   or external references. Conditional formatting and data validation are the
   only expressions.
 - **Validation is a convenience.** Excel's data validation (dates from 1900 to
-  9999 in `Config_WindowStart` and `Config_WindowEnd`; `Yes`/`No` lists in
-  `Config_ClosureAttested` and `Segments_Include`) is bypassed by pasting; VBA
-  validates every input it reads, including that window dates are month ends.
+  9999 in `Config_WindowStart`, `Config_WindowEnd`, the example's date settings
+  and its month-end column; `Yes`/`No` lists in `Config_ClosureAttested` and
+  `Segments_Include`; the segment codes in the example's segment setting) is
+  bypassed by pasting; VBA validates every input it reads, including that
+  window dates are month ends.
 - **No protection.** Sheet protection is not a security boundary and would
   block VBA writes; ownership is enforced by the code that writes.
 - **Sanitized.** No VBA project, no document properties (author, company,
-  timestamps), no external links, no personal data, no real data. Enforced by
+  timestamps), no external links, no personal data, no real data: the
+  example series is synthetic. Enforced by
   `tools/check_source.py` and `tools/test_workbook_template.py`.
 - **Result layout.** An output sheet reserves rows 1–12 for its title, purpose
   and status block; result tables start at row 13 (headers) and are defined
@@ -174,7 +191,7 @@ workbook layout; the source is recorded in
 | Output table headers | Blue `#2E75B6`, white bold text, 11 pt |
 | Body / notes | Aptos 10 pt / 9 pt; secondary text `#595959` |
 | Editable inputs | Yellow `#FFF2CC`, thin gray `#BFBFBF` borders |
-| Tabs | Documentation navy; inputs gold `#BF9000`; outputs blue; regression tests green `#548235` |
+| Tabs | Documentation navy; inputs gold `#BF9000`; outputs blue; regression tests green `#548235`; the example title blue `#265A99` |
 | Amounts / counts | `#,##0.00` / `#,##0`; display precision does not change stored values |
 | Diagnostic differences / tolerances | Scientific notation `0.00E+00`, retaining visibility of small nonzero values |
 | Dates / timestamps | `yyyy-mm-dd` / `yyyy-mm-dd hh:mm:ss`; imported ISO text remains text |
@@ -182,11 +199,12 @@ workbook layout; the source is recorded in
 Gridlines are hidden. Output statuses keep the existing amber/green/red rules.
 Readme includes a short workflow and the sheet-readiness map. DataSummary
 labels totals, findings, warnings, lineage and outcomes; Checks labels cases
-and assertions. Placeholder sheets remain explicitly unavailable.
+and assertions; DecayExample labels every result value, so VBA writes values
+only. Placeholder sheets remain explicitly unavailable.
 
 Print setup uses A4 landscape and repeating title/header rows. Readme and
-input sheets have bounded print areas; output sheets have no fixed print area
-so later VBA results are not omitted. Wide output tables print across pages
+input sheets have bounded print areas; output sheets and the example sheet
+have no fixed print area so later VBA results are not omitted. Wide output tables print across pages
 at readable widths instead of shrinking all columns onto one page.
 Column number formats provide defaults for future values without allocating
 thousands of blank result rows. VBA can still assign text formats where the
@@ -213,7 +231,8 @@ template plus a build stamp on `Readme`, four buttons on `Config` (**Choose
 account file**, **Choose rate file**, **Choose control totals file** and
 **Import data**, which run `WB_ChooseAccountsFile`, `WB_ChooseRatesFile`,
 `WB_ChooseControlTotalsFile` and `WB_ImportData`), a **Run tests** button on
-`Checks` and the VBA project assembled from source. Development buttons use the
+`Checks`, a **Run decay example** button on `DecayExample`, which runs
+`RunDecayExample`, and the VBA project assembled from source. Development buttons use the
 same navy and blue palette and Aptos lettering. The Config buttons sit below the
 settings, and the Checks button outside the status
 and purpose blocks. Development evidence instructions start at Readme row 34,
@@ -233,4 +252,6 @@ the development workbook built from the template and runs the harness,
 ([`EXCEL_EVIDENCE.md`](EXCEL_EVIDENCE.md)): Excel opens the template without a
 repair prompt, with the contract's sheets, CodeNames, names, validation,
 appearance and print setup, and `WB-LAYOUT-01` passes in the development
-workbook and in a workbook synchronized from the template.
+workbook and in a workbook synchronized from the template. That run predates
+the `DecayExample` sheet (#36): the sheet, its names and the example run are
+not yet verified in Excel.

@@ -33,7 +33,7 @@ End Sub
 '------------------------------------------------------------------------------
 Private Sub CaseLayout()
     Const C As String = "WB-LAYOUT-01"
-    ExpectCounts C, 10, 26
+    ExpectCounts C, 11, 34
 
     ExpectSheet C, 1, "Readme", "shReadme"
     ExpectSheet C, 2, "Config", "shConfig"
@@ -45,6 +45,7 @@ Private Sub CaseLayout()
     ExpectSheet C, 8, "Scenarios", "shScenarios"
     ExpectSheet C, 9, "Results", "shResults"
     ExpectSheet C, 10, "Checks", "shChecks"
+    ExpectSheet C, 11, "DecayExample", "shDecayExample"
 
     ExpectName C, "Backtesting_Status", "Backtesting", "$B$3"
     ExpectName C, "Calibration_Status", "Calibration", "$B$3"
@@ -59,6 +60,14 @@ Private Sub CaseLayout()
     ExpectName C, "Config_RatesFile", "Config", "$B$7"
     ExpectName C, "Config_WindowEnd", "Config", "$B$9"
     ExpectName C, "Config_WindowStart", "Config", "$B$8"
+    ExpectName C, "DecayExample_Data", "DecayExample", "$A$24:$C$1523"
+    ExpectName C, "DecayExample_Fit", "DecayExample", "$M$6:$M$21"
+    ExpectName C, "DecayExample_Info", "DecayExample", "$B$16:$B$21"
+    ExpectName C, "DecayExample_Overlay", "DecayExample", "$P$6:$P$17"
+    ExpectName C, "DecayExample_Profile", "DecayExample", "$E$24:$J$1224"
+    ExpectName C, "DecayExample_Sensitivity", "DecayExample", "$S$6:$S$15"
+    ExpectName C, "DecayExample_Settings", "DecayExample", "$B$6:$B$14"
+    ExpectName C, "DecayExample_Status", "DecayExample", "$B$3"
     ExpectName C, "DataSummary_Findings", "DataSummary", "$G$14:$J$20013"
     ExpectName C, "DataSummary_Info", "DataSummary", "$B$4:$B$12"
     ExpectName C, "DataSummary_Lineage", "DataSummary", "$P$14:$Q$63"

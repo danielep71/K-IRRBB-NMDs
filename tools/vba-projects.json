@@ -12,7 +12,8 @@
     "src/workbook/shBacktesting.cls",
     "src/workbook/shScenarios.cls",
     "src/workbook/shResults.cls",
-    "src/workbook/shChecks.cls"
+    "src/workbook/shChecks.cls",
+    "src/workbook/shDecayExample.cls"
   ],
   "configurations": {
     "production": {

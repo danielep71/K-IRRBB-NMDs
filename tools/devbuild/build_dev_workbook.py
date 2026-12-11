@@ -7,7 +7,7 @@ Default output: build/IRRBB_Dev.xlsm (ignored by Git; never commit it).
 The workbook is the macro-free template (tools/workbook/build_template.py)
 with a build stamp on the Readme sheet, four buttons on Config (Choose account
 file, Choose rate file, Choose control totals file, Import data), a Run tests
-button on Checks and a VBA
+button on Checks, a Run decay example button on DecayExample and a VBA
 project assembled from one commit: every .bas in src/core, src/modules,
 src/workbook, tests/modules and examples/modules is embedded unchanged (CRLF),
 with the document modules of src/workbook (ThisWorkbook.cls and one .cls per
@@ -40,6 +40,7 @@ BUTTONS = {
                ("Choose control totals file", "WB_ChooseControlTotalsFile", 0, 19, build_template.NAVY),
                ("Import data", "WB_ImportData", 0, 22, build_template.OUTPUT_BLUE)],
     "Checks": [("Run tests", "RunTests", 6, 5, build_template.OUTPUT_BLUE)],
+    "DecayExample": [("Run decay example", "RunDecayExample", 2, 16, build_template.OUTPUT_BLUE)],
 }
 EVIDENCE_STEPS = [
     "Evidence steps (docs/EXCEL_EVIDENCE.md, INSTALLATION.md):",
