@@ -17,10 +17,13 @@ project to the same sheets.
 from __future__ import annotations
 
 import argparse
+import csv
 import io
+import json
 import sys
 import zipfile
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -42,6 +45,7 @@ NOT_RUN = "NOT RUN"
 # Cell styles (index into cellXfs below).
 TITLE, PURPOSE, LABEL, HEADER, INPUT, INPUT_DATE, STATUS, STATUS_TIME, TEXT = range(1, 10)
 BRAND, OUTPUT_HEADER, SECTION, NOTE, AMOUNT, COUNT, DIAGNOSTIC, OUTPUT_DATE = range(10, 18)
+INPUT_NUMBER, INPUT_AMOUNT, OUTPUT_VALUE = range(18, 21)
 
 # Workbook visual identity. These are presentation constants; they never
 # determine model or status behavior.
@@ -60,7 +64,7 @@ class Sheet:
     status: str
     title: str
     purpose: str
-    cells: dict[str, tuple[str, int]] = field(default_factory=dict)
+    cells: dict[str, tuple[str | float, int]] = field(default_factory=dict)
     widths: dict[str, float] = field(default_factory=dict)
     freeze_row: int = 0
     merges: list[str] = field(default_factory=list)
@@ -94,7 +98,13 @@ SHEETS = [
     Sheet("Checks", "shChecks", "Output", "VBA",
           "Implemented: regression harness output in the development workbook (#8)",
           "Checks", "Regression harness (TEST_Harness.RunTests) output: run status, cases and assertions."),
+    Sheet("DecayExample", "shDecayExample", "Example", "Shared",
+          "Implemented: synthetic decay example run by EX_DecayExample (#36)",
+          "Decay example", "A synthetic series run through the public decay API: fit, REG-1 overlay, backtest and "
+          "censoring sensitivity. Not production data or a production result."),
 ]
+# Sheets with a run status in B3: output sheets and the example sheet.
+STATUS_ROLES = ("Output", "Example")
 
 # Workbook-scoped defined names: VBA addresses areas by name, never by literal address.
 NAMES = {
@@ -117,7 +127,14 @@ NAMES = {
     "Checks_Cases": ("Checks", "$A$14:$F$514"),
     "Checks_Assertions": ("Checks", "$H$14:$N$20014"),
     "Checks_Info": ("Checks", "$B$4:$B$11"),
-    **{f"{s.name}_Status": (s.name, "$B$3") for s in SHEETS if s.role == "Output"},
+    "DecayExample_Settings": ("DecayExample", "$B$6:$B$14"),
+    "DecayExample_Info": ("DecayExample", "$B$16:$B$21"),
+    "DecayExample_Fit": ("DecayExample", "$M$6:$M$21"),
+    "DecayExample_Overlay": ("DecayExample", "$P$6:$P$17"),
+    "DecayExample_Sensitivity": ("DecayExample", "$S$6:$S$15"),
+    "DecayExample_Data": ("DecayExample", "$A$24:$C$1523"),
+    "DecayExample_Profile": ("DecayExample", "$E$24:$J$1224"),
+    **{f"{s.name}_Status": (s.name, "$B$3") for s in SHEETS if s.role in STATUS_ROLES},
 }
 
 SEGMENTS = [("RET_TX", "Retail, transactional"), ("RET_NTX", "Retail, non-transactional"),
@@ -131,7 +148,52 @@ VALIDATIONS = [
     ("Config", "B8:B9", "date", (FIRST_SERIAL, LAST_SERIAL), "Enter a month-end date from 1900 to 9999."),
     ("Config", "B11", "list", YES_NO, "Choose Yes or No."),
     ("Segments", "C6:C8", "list", YES_NO, "Choose Yes or No."),
+    ("DecayExample", "B6", "list", ",".join(code for code, _ in SEGMENTS), "Choose a segment code."),
+    ("DecayExample", "B8:B10 B13 A24:A1523", "date", (FIRST_SERIAL, LAST_SERIAL),
+     "Enter a month-end date from 1900 to 9999."),
 ]
+
+# The example's synthetic series: DEC-E2E-01's fixture and DEC-CENS-01's censored
+# balances, so a run of the example reproduces those two reference cases.
+EXAMPLE_SERIES = ROOT / "tests" / "fixtures" / "decay" / "dec_series_ret_tx.csv"
+EXAMPLE_CENSORED = ROOT / "tests" / "expected" / "decay" / "DEC-CENS-01.json"
+EXAMPLE_SETTINGS = [
+    ("Segment", "RET_TX", INPUT, "Segment code of the data contract."),
+    ("Currency", "EUR", INPUT, "ISO 4217 code in the run allowlist."),
+    ("Estimation start", date(2012, 1, 31), INPUT_DATE, "First month end of the estimation window."),
+    ("Estimation end (origin)", date(2022, 12, 31), INPUT_DATE, "Last month end of the estimation window."),
+    ("Test window end", date(2025, 12, 31), INPUT_DATE, "Last month end the backtest scores."),
+    ("Confidence c", 0.99, INPUT_NUMBER, "Between 0.5 and 1, both excluded."),
+    ("Cutoff H (months)", 120, INPUT_NUMBER, "From 2 to 1200."),
+    ("Declared break (optional)", date(2020, 3, 31), INPUT_DATE, "Month end at which the break's log change ends."),
+    ("Backtest horizons (months)", 12, INPUT_NUMBER, "1 to 12 is the standard score."),
+]
+EXAMPLE_INFO = ["Finished", "Model version", "Overlay label", "Limitation", "Primary error", "Cleanup error"]
+EXAMPLE_FIT = ["mu (log change per month)", "mu* used", "sigma", "z = Phi^-1(1 - c)", "Log changes (n)",
+               "Break dummies (K)", "kappa (first break)", "Origin balance B(t0)", "Core MPA(1)", "Non-core share",
+               "Mean life (months)", "Core mean life (months)", "Ljung-Box Q(12) p-value", "Jarque-Bera p-value",
+               "Empirical (1 - c) quantile of e/sigma", "Normal (1 - c) quantile"]
+EXAMPLE_OVERLAY = ["Core share (fit)", "Core-share cap (REG-1)", "Core share (overlay)",
+                   "Average-maturity cap (months)", "Core mean life before the cap", "Overlay cutoff H'",
+                   "Core mean life (overlay)", "Backtest origins", "Backtest pairs", "Exceedances",
+                   "Exceedance rate", "Tail 1 - c"]
+EXAMPLE_SENSITIVITY = ["mu (log change per month)", "mu* used", "sigma", "Origin balance B(t0)", "Core MPA(1)",
+                       "Non-core share", "Mean life (months)", "Core mean life (months)", "Censored total used",
+                       "Month ends with a censored balance"]
+EXAMPLE_PROFILE = ["h (months)", "MPA", "Median (prudential)", "Runoff", "Overlay bucket",
+                   "MPA (censoring sensitivity)"]
+
+
+def _serial(day: date) -> int:
+    return (day - date(1899, 12, 30)).days
+
+
+def _example_series() -> list[tuple[date, float, float]]:
+    censored = {row["date"]: row["balance"]
+                for row in json.loads(EXAMPLE_CENSORED.read_text(encoding="ascii"))["inputs"]["censored"]}
+    rows = list(csv.DictReader(EXAMPLE_SERIES.read_text(encoding="ascii").splitlines()))
+    return [(date.fromisoformat(r["as_of_date"]), float(r["balance"]), float(censored.get(r["as_of_date"], 0.0)))
+            for r in rows]
 
 BUILD_LABELS = ["Source commit", "Built (UTC)", "Builder", "Components", "References"]
 TEMPLATE_STAMP = ["None: template without a VBA project", "Not built from source", "tools/workbook/build_template.py",
@@ -146,7 +208,7 @@ def _layout() -> None:  # noqa: C901
         s.cells["A1"] = ("K-IRRBB-NMDs", BRAND)
         s.cells["A2"] = (s.title, TITLE)
         s.heights = {1: 24, 2: 27, 3: 30, 4: 24}
-        if s.role == "Output":
+        if s.role in STATUS_ROLES:
             s.cells["A3"] = ("Status", LABEL)
             placeholder = s.status.startswith("Placeholder")
             s.cells["B3"] = (NOT_IMPLEMENTED if placeholder else NOT_RUN, STATUS)
@@ -177,7 +239,7 @@ def _layout() -> None:  # noqa: C901
                            "implemented. Contract: docs/WORKBOOK_CONTRACT.md.", TEXT)
     readme.widths = {"A": 23, "B": 30, "C": 16, "D": 12, "E": 64}
     readme.heights.update({3: 36, 4: 28, 8: 48, 11: 30, 12: 30, 24: 36, 26: 30})
-    readme.heights.update({row: 32 for row in range(13, 23)})
+    readme.heights.update({row: 32 for row in range(13, 13 + len(SHEETS))})
     readme.cells["A26"] = ("How to use", SECTION)
     for row, (label, detail) in enumerate([
         ("1. Configure", "On Config, choose the account and rate files, set month-end dates and the rate series, "
@@ -185,8 +247,8 @@ def _layout() -> None:  # noqa: C901
         ("2. Select segments", "On Segments, choose Yes or No for each segment to include in the run."),
         ("3. Import and review", "In the development workbook, use Import data on Config. Review the status, totals, "
          "findings, warnings and lineage on DataSummary."),
-        ("4. Check readiness", "Run the development workbook's regression tests on Checks. Reserved model sheets "
-         "remain unavailable until their functions are implemented."),
+        ("4. Check readiness", "Run the development workbook's regression tests on Checks, and the decay example "
+         "on DecayExample. Reserved model sheets remain unavailable until their functions are implemented."),
     ], 27):
         readme.cells[f"A{row}"] = (label, LABEL)
         readme.cells[f"B{row}"] = (detail, TEXT)
@@ -293,11 +355,49 @@ def _layout() -> None:  # noqa: C901
     checks.tab_color = TEST_GREEN
     checks.print_columns = "N"
 
+    _example_layout(sheets["DecayExample"])
+
     for s in SHEETS:
         s.merges = [f"A1:{s.print_columns}1", f"A2:{s.print_columns}2"] + s.merges
         if s.role == "Output":
             s.cells = {ref: (value, OUTPUT_HEADER if style == HEADER else style)
                        for ref, (value, style) in s.cells.items()}
+
+
+def _example_layout(example: Sheet) -> None:
+    example.merges = ["D3:J4", "A15:B15", "A22:C22", "E22:J22", "L5:M5", "O5:P5", "R5:S5"]
+    example.cells["A5"] = ("Setting", HEADER)
+    example.cells["B5"] = ("Value", HEADER)
+    for row, (label, value, style, note) in enumerate(EXAMPLE_SETTINGS, 6):
+        example.cells[f"A{row}"] = (label, LABEL)
+        example.cells[f"B{row}"] = (_serial(value) if isinstance(value, date) else value, style)
+        example.cells[f"C{row}"] = (note, NOTE)
+    example.cells["A15"] = ("Run information", SECTION)
+    for row, label in enumerate(EXAMPLE_INFO, 16):
+        example.cells[f"A{row}"] = (label, LABEL)
+        example.cells[f"B{row}"] = ("", STATUS_TIME if row == 16 else STATUS)
+    for col, title, labels in (("L", "Fit and diagnostics", EXAMPLE_FIT), ("O", "Overlay and backtest", EXAMPLE_OVERLAY),
+                               ("R", "Censoring sensitivity", EXAMPLE_SENSITIVITY)):
+        example.cells[f"{col}5"] = (title, SECTION)
+        for row, label in enumerate(labels, 6):
+            example.cells[f"{col}{row}"] = (label, LABEL)
+    example.cells["A22"] = ("Synthetic input series", SECTION)
+    example.cells["E22"] = ("Profile", SECTION)
+    for col, text in zip("ABC", ("Month end", "Balance", "Censored last balance")):
+        example.cells[f"{col}23"] = (text, HEADER)
+    for col, text in zip("EFGHIJ", EXAMPLE_PROFILE):
+        example.cells[f"{col}23"] = (text, OUTPUT_HEADER)
+    for row, (day, balance, censored) in enumerate(_example_series(), 24):
+        example.cells[f"A{row}"] = (_serial(day), INPUT_DATE)
+        example.cells[f"B{row}"] = (balance, INPUT_AMOUNT)
+        example.cells[f"C{row}"] = (censored, INPUT_AMOUNT) if censored else ("", INPUT_AMOUNT)
+    example.widths = dict(zip("ABCDEFGHIJKLMNOPQRS", (30, 24, 40, 3, 9, 16, 16, 14, 16, 18, 3, 32, 16, 3, 30, 16, 3,
+                                                       32, 16)))
+    example.column_styles = {"E": COUNT, "F": AMOUNT, "G": AMOUNT, "H": AMOUNT, "I": AMOUNT, "J": AMOUNT,
+                             "M": OUTPUT_VALUE, "P": OUTPUT_VALUE, "S": OUTPUT_VALUE}
+    example.heights.update({5: 30, 15: 30, 18: 48, 19: 36, 20: 36, 21: 36, 22: 30, 23: 36})
+    example.tab_color = TITLE_BLUE
+    example.print_columns = "S"
 
 
 _layout()
@@ -343,7 +443,9 @@ def _sheet_xml(sheet: Sheet, strings: dict[str, int], selected: bool) -> bytes:
     for ref in sorted(sheet.cells, key=_cell_key):
         text, style = sheet.cells[ref]
         row = _cell_key(ref)[0]
-        if text:
+        if isinstance(text, (int, float)):
+            rows.setdefault(row, []).append(f'<c r="{ref}" s="{style}"><v>{text!r}</v></c>')
+        elif text:
             index = strings.setdefault(text, len(strings))
             rows.setdefault(row, []).append(f'<c r="{ref}" s="{style}" t="s"><v>{index}</v></c>')
         else:
@@ -369,7 +471,7 @@ def _sheet_xml(sheet: Sheet, strings: dict[str, int], selected: bool) -> bytes:
               + "".join(f'<mergeCell ref="{area}"/>' for area in sheet.merges) + '</mergeCells>')
 
     formatting, priority = "", 1
-    if sheet.role == "Output":
+    if sheet.role in STATUS_ROLES:
         formatting, priority = _status_rules(priority)
     if sheet.name == "Checks":
         for sqref, value, dxf in (("B14:B514", "PASS", 0), ("B14:B514", "FAIL", 1), ("B14:B514", "ERROR", 1),
@@ -442,6 +544,9 @@ _XFS = [
     _xf(number=3, align="right"),                                # Count: #,##0
     _xf(number=166, align="right"),                              # Diagnostic precision
     _xf(number=164, align="right"),                              # Output date
+    _xf(0, 4, 1, 0, align="right"),                              # Number input: General
+    _xf(0, 4, 1, 4, align="right"),                              # Amount input: #,##0.00
+    _xf(number=0, align="right"),                                # Output value: General
 ]
 STYLES = _xml(
     f'<styleSheet xmlns="{MAIN_NS}">'
@@ -513,7 +618,7 @@ def package(stamp: list[str] | None = None, notes: list[str] | None = None) -> b
         repeat = sheet.freeze_row or (5 if sheet.role == "Input" else 3)
         defined += (f'<definedName name="_xlnm.Print_Titles" localSheetId="{index}">'
                     f"'{sheet.name}'!$1:${repeat}</definedName>")
-        if sheet.role != "Output":
+        if sheet.role not in STATUS_ROLES:
             last = (max(30, README_NOTE_ROW + len(notes or []) - 1) if sheet.name == "Readme"
                     else 26 if sheet.name == "Config" else 11)
             defined += (f'<definedName name="_xlnm.Print_Area" localSheetId="{index}">'

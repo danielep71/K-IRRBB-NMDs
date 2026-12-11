@@ -182,7 +182,9 @@ evidence-grade. Open the file, enable macros, run **Debug → Compile
 VBAProject**, then **Run tests** on the `Checks` sheet. To import data, fill
 the settings on `Config` (or use **Choose account file** and **Choose rate
 file**, and optionally **Choose control totals file**), attest timely closure
-reporting, and click **Import data**; the result appears on `DataSummary`. Details and the
+reporting, and click **Import data**; the result appears on `DataSummary`.
+To run the synthetic decay example, click **Run decay example** on the
+`DecayExample` sheet. Details and the
 LibreOffice early-warning run are in
 [`tools/devbuild/README.md`](tools/devbuild/README.md).
 

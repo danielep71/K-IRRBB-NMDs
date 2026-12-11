@@ -2,12 +2,15 @@
 
 src/workbook/IRRBB_Template.xlsx must be exactly what tools/workbook/build_template.py
 produces, the generator must agree with the tables in docs/WORKBOOK_CONTRACT.md,
-the package must be sanitized and formula-free, and TEST_Harness must reach the
-workbook only through the Checks and Readme names. Standard library only.
+the package must be sanitized and formula-free, TEST_Harness must reach the
+workbook only through the Checks and Readme names, and the decay example only
+through the DecayExample names. Standard library only.
 """
 from __future__ import annotations
 
+import csv
 import io
+import json
 import re
 import sys
 import unittest
@@ -25,6 +28,7 @@ import test_data_contract as reference  # noqa: E402
 
 CONTRACT = ROOT / "docs" / "WORKBOOK_CONTRACT.md"
 HARNESS = ROOT / "tests" / "modules" / "TEST_Harness.bas"
+EXAMPLE = ROOT / "examples" / "modules" / "EX_DecayExample.bas"
 NS = {"m": build_template.MAIN_NS}
 
 
@@ -73,7 +77,15 @@ class Template(unittest.TestCase):
         cell = self.sheet(sheet).find(f".//m:c[@r='{ref}']", NS)
         if cell is None or cell.find("m:v", NS) is None:
             return None
+        if cell.get("t") != "s":
+            return cell.findtext("m:v", namespaces=NS)
         return self.strings()[int(cast(str, cell.findtext("m:v", namespaces=NS)))]
+
+    def number(self, sheet: str, ref: str) -> float | None:
+        cell = self.sheet(sheet).find(f".//m:c[@r='{ref}']", NS)
+        if cell is None or cell.get("t") == "s" or cell.find("m:v", NS) is None:
+            return None
+        return float(cast(str, cell.findtext("m:v", namespaces=NS)))
 
     def test_committed_template_is_the_generator_output(self) -> None:
         self.assertEqual(build_template.members(self.blob), build_template.members(build_template.package()),
@@ -131,7 +143,7 @@ class Template(unittest.TestCase):
         for name, refers, _, _ in table("## 🏷️ Named areas"):
             if name == "<Sheet>_Status":
                 for s in build_template.SHEETS:
-                    if s.role == "Output":
+                    if s.role in build_template.STATUS_ROLES:
                         documented[f"{s.name}_Status"] = (s.name, "$B$3")
             else:
                 sheet, ref = refers.split("!")
@@ -164,7 +176,7 @@ class Template(unittest.TestCase):
         for index, s in enumerate(build_template.SHEETS):
             local = {e.get("name"): e.text for e in names if e.get("localSheetId") == str(index)}
             self.assertIn("_xlnm.Print_Titles", local)
-            if s.role == "Output":
+            if s.role in build_template.STATUS_ROLES:
                 self.assertNotIn("_xlnm.Print_Area", local, "fixed areas would truncate later output rows")
             else:
                 self.assertIn("_xlnm.Print_Area", local)
@@ -173,7 +185,7 @@ class Template(unittest.TestCase):
 
     def test_every_output_sheet_starts_not_current(self) -> None:
         for s in build_template.SHEETS:
-            if s.role != "Output":
+            if s.role not in build_template.STATUS_ROLES:
                 continue
             with self.subTest(sheet=s.name):
                 self.assertEqual(build_template.NAMES[f"{s.name}_Status"], (s.name, "$B$3"))
@@ -237,14 +249,56 @@ class Template(unittest.TestCase):
             self.assertEqual(self.value("Checks", f"A{3 + int(row)}"), labels[item], item)
         self.assertEqual(self.value("Checks", "A3"), "Status")
 
-    def test_examples_stay_outside_the_contract(self) -> None:
-        # WORKBOOK_CONTRACT.md: example code may use tab names and literal cells only on its own sheets.
-        examples = sorted((ROOT / "examples" / "modules").glob("*.bas"))
-        self.assertTrue(examples)
+    def test_example_reaches_the_workbook_only_through_its_names(self) -> None:
+        # WORKBOOK_CONTRACT.md: the example, like any code, uses its sheet's defined names only.
+        source = EXAMPLE.read_text(encoding="cp1252")
+        own = {n for n, (sheet, _) in build_template.NAMES.items() if sheet == "DecayExample"}
+        used = set(re.findall(r'^Private Const NM_\w+ As String = "(\w+)"', source, re.MULTILINE))
+        self.assertEqual(used, own)
         contract = {s.name for s in build_template.SHEETS} | set(build_template.NAMES)
-        for path in examples:
-            literals = set(re.findall(r'"(\w+)"', path.read_text(encoding="cp1252")))
-            self.assertEqual(literals & contract, set(), path.name)
+        self.assertEqual(set(re.findall(r'"(\w+)"', source)) & contract, own)
+        self.assertEqual(re.findall(r'(?:Worksheets|Sheets)\(|Range\("', source), [])
+        for line in source.splitlines():
+            if ".Cells(" in line or ".Resize(" in line:
+                self.assertIn("Area(", line, "an example cell must be addressed inside a named area")
+        rows = dict(re.findall(r"^Private Const (?:SET|INFO)_(\w+) As Long = (\d+)", source, re.MULTILINE))
+        labels = {"SEGMENT": "Segment", "CURRENCY": "Currency", "EST_START": "Estimation start",
+                  "EST_END": "Estimation end (origin)", "TEST_END": "Test window end", "CONFIDENCE": "Confidence c",
+                  "CUTOFF": "Cutoff H (months)", "BREAK": "Declared break (optional)",
+                  "MAX_H": "Backtest horizons (months)", "FINISHED": "Finished", "MODEL": "Model version",
+                  "LABEL": "Overlay label", "LIMITATION": "Limitation", "PRIMARY": "Primary error",
+                  "CLEANUP": "Cleanup error"}
+        self.assertEqual(set(rows), set(labels))
+        for item, row in rows.items():
+            first = 5 if item in {"SEGMENT", "CURRENCY", "EST_START", "EST_END", "TEST_END", "CONFIDENCE",
+                                  "CUTOFF", "BREAK", "MAX_H"} else 15
+            self.assertEqual(self.value("DecayExample", f"A{first + int(row)}"), labels[item], item)
+
+    def test_example_series_is_the_reference_series(self) -> None:
+        # The example reproduces DEC-E2E-01 and DEC-CENS-01: same series, censored balances and settings.
+        epoch = date(1899, 12, 30)
+        e2e = json.loads((ROOT / "tests" / "expected" / "decay" / "DEC-E2E-01.json").read_text(encoding="ascii"))
+        cens = json.loads((ROOT / "tests" / "expected" / "decay" / "DEC-CENS-01.json").read_text(encoding="ascii"))
+        series = list(csv.DictReader((ROOT / "tests" / "fixtures" / "decay" / "dec_series_ret_tx.csv")
+                                     .read_text(encoding="ascii").splitlines()))
+        censored = {c["date"]: c["balance"] for c in cens["inputs"]["censored"]}
+        for row, item in enumerate(series, 24):
+            day = date.fromisoformat(item["as_of_date"])
+            self.assertEqual(self.number("DecayExample", f"A{row}"), (day - epoch).days)
+            self.assertEqual(self.number("DecayExample", f"B{row}"), float(item["balance"]))
+            self.assertEqual(self.number("DecayExample", f"C{row}"), censored.get(item["as_of_date"]))
+        self.assertIsNone(self.number("DecayExample", f"A{24 + len(series)}"))
+        inputs = e2e["inputs"]
+        settings = [self.value("DecayExample", "B6"), self.value("DecayExample", "B7")]
+        settings += [self.number("DecayExample", f"B{row}") for row in range(8, 15)]
+        days = [(date.fromisoformat(inputs[k]) - epoch).days for k in ("est_start", "est_end", "test_end")]
+        self.assertEqual(settings, [inputs["segment"], inputs["currency"], *days, inputs["confidence"],
+                                    inputs["cutoff"], (date.fromisoformat(inputs["break_dates"][0]) - epoch).days,
+                                    inputs["max_horizon"]])
+        self.assertEqual({k: cens["inputs"][k] for k in ("segment", "currency", "est_start", "est_end",
+                                                         "break_dates", "confidence", "cutoff")},
+                         {k: inputs[k] for k in ("segment", "currency", "est_start", "est_end", "break_dates",
+                                                 "confidence", "cutoff")})
 
     def test_development_stamp_does_not_leak_into_the_template(self) -> None:
         build_template.package(["sha", "time", "builder", "components", "references"], ["note"])

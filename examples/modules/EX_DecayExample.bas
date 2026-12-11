@@ -3,158 +3,255 @@ Attribute VB_Name = "EX_DecayExample"
 ' EX_DecayExample
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Example of the supported decay API (IRRBB_Decay only): reads a synthetic
-'   aggregate balance series and run settings from the sheet "DecayExample",
-'   fits the decay model, applies the REG-1 overlay, scores the out-of-sample
-'   window and writes the results next to the inputs.
+'   Example of the supported decay API (IRRBB_Decay only): reads the settings
+'   and the synthetic series of the DecayExample sheet, fits the decay model,
+'   applies the REG-1 overlay, scores the test window, computes the censoring
+'   sensitivity (MODEL_CONTRACTS.md, decision 11) and writes the results.
 '
 ' NOT PRODUCTION
 '   The production workflow derives segment balances from the account panel
-'   (DATA_CONTRACT.md) and uses the workbook template of issue #5. This sheet
-'   holds a synthetic summary series only, for demonstration.
+'   (DATA_CONTRACT.md). The template's series is the synthetic series of the
+'   reference case DEC-E2E-01 with the censored last balances of DEC-CENS-01,
+'   so a run with the template's settings reproduces those two cases.
 '
 ' WORKBOOK CONTRACT
-'   The sheet "DecayExample" is not part of docs/WORKBOOK_CONTRACT.md, so it
-'   is addressed by tab name and literal cells: the contract's exception for
-'   example code. No contract sheet or defined name is read or written.
+'   The sheet is reached only through its defined names (DecayExample_*,
+'   docs/WORKBOOK_CONTRACT.md); no other sheet or name is read or written.
 '
 ' FAILURE POLICY
-'   Outputs are withdrawn before the run; on failure they stay withdrawn and
-'   the status shows FAILED with the primary error (and any cleanup error).
+'   The status reads RUNNING and every result area is cleared before the run;
+'   COMPLETE is set last. On failure the results stay cleared and the status
+'   is FAILED, with the primary error and any cleanup error in the run
+'   information.
 '==============================================================================
 Option Explicit
 
-Private Const SH As String = "DecayExample"
-Private Const DATA_ROW As Long = 22
-Private Const PROFILE_COL As Long = 5
+Private Const NM_STATUS As String = "DecayExample_Status"
+Private Const NM_SETTINGS As String = "DecayExample_Settings"
+Private Const NM_INFO As String = "DecayExample_Info"
+Private Const NM_FIT As String = "DecayExample_Fit"
+Private Const NM_OVERLAY As String = "DecayExample_Overlay"
+Private Const NM_SENSITIVITY As String = "DecayExample_Sensitivity"
+Private Const NM_DATA As String = "DecayExample_Data"
+Private Const NM_PROFILE As String = "DecayExample_Profile"
+
+' Rows of DecayExample_Settings.
+Private Const SET_SEGMENT As Long = 1
+Private Const SET_CURRENCY As Long = 2
+Private Const SET_EST_START As Long = 3
+Private Const SET_EST_END As Long = 4
+Private Const SET_TEST_END As Long = 5
+Private Const SET_CONFIDENCE As Long = 6
+Private Const SET_CUTOFF As Long = 7
+Private Const SET_BREAK As Long = 8
+Private Const SET_MAX_H As Long = 9
+
+' Rows of DecayExample_Info.
+Private Const INFO_FINISHED As Long = 1
+Private Const INFO_MODEL As Long = 2
+Private Const INFO_LABEL As Long = 3
+Private Const INFO_LIMITATION As Long = 4
+Private Const INFO_PRIMARY As Long = 5
+Private Const INFO_CLEANUP As Long = 6
+
 Private Const EX_ERR As Long = -2147220480   ' vbObjectError + 1024
+Private Const ST_RUNNING As String = "RUNNING - previous results withdrawn"
+Private Const ST_COMPLETE As String = "COMPLETE - DECAY EXAMPLE RUN"
 
 
 Public Sub RunDecayExample()
-    Dim ws As Worksheet, primary As String, cleanup As String
-    Dim dates() As Date, bal() As Double, n As Long, i As Long, raw As Variant, breaks As Variant
+    Dim primary As String, cleanup As String, settings As Variant, data As Variant, breaks As Variant
+    Dim dates() As Date, bal() As Double, cen() As Double, n As Long, i As Long, h As Long
+    Dim segment As String, currencyCode As String, estStart As Date, estEnd As Date, testEnd As Date
+    Dim confidence As Double, cutoff As Long, maxH As Long
     Dim fit() As Double, mpa() As Double, runoff() As Double, median() As Double, kappa() As Double
     Dim resid() As Double, diag() As Double, ov() As Double, ovInfo() As Double, ovLabel As String
-    Dim pairs() As Double, exceed() As Double, sm() As Double, block() As Variant, h As Long
+    Dim pairs() As Double, exceed() As Double, sm() As Double, sens() As Double, mpaAdj() As Double
+    Dim block() As Variant
 
     On Error GoTo Fail
-    Set ws = ThisWorkbook.Worksheets(SH)
+    NamedArea(NM_STATUS).Value = ST_RUNNING
     ClearOutputs
-    ws.Range("B14").Value = "RUNNING"
 
+    ' Settings.
+    settings = NamedArea(NM_SETTINGS).Value
+    segment = CStr(settings(SET_SEGMENT, 1))
+    currencyCode = CStr(settings(SET_CURRENCY, 1))
+    estStart = SettingDate(settings, SET_EST_START, "Estimation start")
+    estEnd = SettingDate(settings, SET_EST_END, "Estimation end")
+    testEnd = SettingDate(settings, SET_TEST_END, "Test window end")
+    confidence = SettingNumber(settings, SET_CONFIDENCE, "Confidence")
+    cutoff = CLng(SettingNumber(settings, SET_CUTOFF, "Cutoff"))
+    maxH = CLng(SettingNumber(settings, SET_MAX_H, "Backtest horizons"))
+    If IsEmpty(settings(SET_BREAK, 1)) Then
+        breaks = Empty
+    Else
+        breaks = Array(SettingDate(settings, SET_BREAK, "Declared break"))
+    End If
+
+    ' Series: from the first row down to the first empty month end.
+    data = NamedArea(NM_DATA).Value
     n = 0
-    Do While Not IsEmpty(ws.Cells(DATA_ROW + n, 1).Value)
+    Do While n < UBound(data, 1)
+        If IsEmpty(data(n + 1, 1)) Then Exit Do
         n = n + 1
     Loop
-    If n < 2 Then Err.Raise EX_ERR, "EX_DecayExample", "No data below row " & (DATA_ROW - 1) & "."
+    If n < 2 Then Err.Raise EX_ERR, "EX_DecayExample.RunDecayExample", "The series holds fewer than two month ends."
     ReDim dates(1 To n)
     ReDim bal(1 To n)
+    ReDim cen(1 To n)
     For i = 1 To n
-        raw = ws.Cells(DATA_ROW + i - 1, 1).Value
-        If VarType(raw) <> vbDate Then Err.Raise EX_ERR + 1, "EX_DecayExample", "Row " & _
-                                                 (DATA_ROW + i - 1) & ": the date cell must hold a date."
-        dates(i) = raw
-        bal(i) = ws.Cells(DATA_ROW + i - 1, 2).Value
+        If VarType(data(i, 1)) <> vbDate Then
+            Err.Raise EX_ERR + 1, "EX_DecayExample.RunDecayExample", "Series row " & i & _
+                      ": the month end is not a date."
+        End If
+        dates(i) = data(i, 1)
+        bal(i) = SeriesNumber(data(i, 2), i, "balance", False)
+        cen(i) = SeriesNumber(data(i, 3), i, "censored last balance", True)
     Next i
 
-    raw = ws.Range("B10").Value
-    If IsEmpty(raw) Then
-        breaks = Empty
-    ElseIf VarType(raw) = vbDate Then
-        breaks = Array(raw)
-    Else
-        Err.Raise EX_ERR + 2, "EX_DecayExample", "Break date (B10) must be empty or a date."
-    End If
-
-    IRRBB_DecayFit CStr(ws.Range("B3").Value), CStr(ws.Range("B4").Value), dates, bal, ws.Range("B5").Value, _
-                   ws.Range("B6").Value, breaks, ws.Range("B8").Value, CLng(ws.Range("B9").Value), fit, mpa, _
+    IRRBB_DecayFit segment, currencyCode, dates, bal, estStart, estEnd, breaks, confidence, cutoff, fit, mpa, _
                    runoff, median, kappa, resid, diag
-    IRRBB_DecayOverlay CStr(ws.Range("B3").Value), mpa, ov, ovInfo, ovLabel
-    IRRBB_DecayBacktest dates, bal, fit, ws.Range("B7").Value, CLng(ws.Range("B11").Value), pairs, exceed, sm
+    IRRBB_DecayOverlay segment, mpa, ov, ovInfo, ovLabel
+    IRRBB_DecayBacktest dates, bal, fit, testEnd, maxH, pairs, exceed, sm
+    IRRBB_DecayCensoringSensitivity segment, currencyCode, dates, bal, cen, estStart, estEnd, breaks, confidence, _
+                                    cutoff, sens, mpaAdj
 
-    ' Fit, diagnostics, overlay and backtest summaries (F3:G17 and I3:J13).
-    ReDim block(1 To 15, 1 To 2)
-    block(1, 1) = "mu (log/month)": block(1, 2) = fit(IRRBB_DF_MU_HAT)
-    block(2, 1) = "mu* used": block(2, 2) = fit(IRRBB_DF_MU_STAR)
-    block(3, 1) = "sigma": block(3, 2) = fit(IRRBB_DF_SIGMA)
-    block(4, 1) = "z = Phi^-1(1-c)": block(4, 2) = fit(IRRBB_DF_Z)
-    block(5, 1) = "Log changes (n)": block(5, 2) = fit(IRRBB_DF_N)
-    block(6, 1) = "Break dummies (K)": block(6, 2) = fit(IRRBB_DF_K)
-    If fit(IRRBB_DF_K) > 0 Then
-        block(7, 1) = "kappa (first break)": block(7, 2) = kappa(1)
-    Else
-        block(7, 1) = "kappa": block(7, 2) = "-"
-    End If
-    block(8, 1) = "Origin B0": block(8, 2) = fit(IRRBB_DF_B0)
-    block(9, 1) = "Core MPA(1)": block(9, 2) = fit(IRRBB_DF_CORE)
-    block(10, 1) = "Non-core share": block(10, 2) = fit(IRRBB_DF_NONCORE_SHARE)
-    block(11, 1) = "Mean life (months)": block(11, 2) = fit(IRRBB_DF_MEANLIFE)
-    block(12, 1) = "Core mean life (months)": block(12, 2) = fit(IRRBB_DF_CORE_MEANLIFE)
-    block(13, 1) = "Ljung-Box Q(12) p-value": block(13, 2) = diag(IRRBB_DD_LB_P)
-    block(14, 1) = "Jarque-Bera p-value": block(14, 2) = diag(IRRBB_DD_JB_P)
-    block(15, 1) = "Empirical vs normal quantile": block(15, 2) = Format$(diag(IRRBB_DD_EMP_Q), "0.000") & _
-                                                                   " vs " & Format$(diag(IRRBB_DD_NORM_Q), "0.000")
-    ws.Range("F3:G17").Value = block
+    ' One value per label of the template.
+    ReDim block(1 To 16, 1 To 1)
+    block(1, 1) = fit(IRRBB_DF_MU_HAT)
+    block(2, 1) = fit(IRRBB_DF_MU_STAR)
+    block(3, 1) = fit(IRRBB_DF_SIGMA)
+    block(4, 1) = fit(IRRBB_DF_Z)
+    block(5, 1) = fit(IRRBB_DF_N)
+    block(6, 1) = fit(IRRBB_DF_K)
+    If fit(IRRBB_DF_K) > 0 Then block(7, 1) = kappa(1) Else block(7, 1) = "-"
+    block(8, 1) = fit(IRRBB_DF_B0)
+    block(9, 1) = fit(IRRBB_DF_CORE)
+    block(10, 1) = fit(IRRBB_DF_NONCORE_SHARE)
+    block(11, 1) = fit(IRRBB_DF_MEANLIFE)
+    block(12, 1) = fit(IRRBB_DF_CORE_MEANLIFE)
+    block(13, 1) = diag(IRRBB_DD_LB_P)
+    block(14, 1) = diag(IRRBB_DD_JB_P)
+    block(15, 1) = diag(IRRBB_DD_EMP_Q)
+    block(16, 1) = diag(IRRBB_DD_NORM_Q)
+    NamedArea(NM_FIT).Value = block
 
-    ReDim block(1 To 11, 1 To 2)
-    block(1, 1) = "Core share (fit)": block(1, 2) = ovInfo(IRRBB_OV_CORE_SHARE_FIT)
-    block(2, 1) = "Core-share cap": block(2, 2) = ovInfo(IRRBB_OV_CORE_SHARE_CAP)
-    block(3, 1) = "Core share (overlay)": block(3, 2) = ovInfo(IRRBB_OV_CORE_SHARE)
-    block(4, 1) = "Average-maturity cap (months)": block(4, 2) = ovInfo(IRRBB_OV_MAT_CAP)
-    block(5, 1) = "Core mean life before cap": block(5, 2) = ovInfo(IRRBB_OV_CORE_MEANLIFE_IN)
-    block(6, 1) = "Overlay cutoff H'": block(6, 2) = ovInfo(IRRBB_OV_CUTOFF)
-    block(7, 1) = "Core mean life (overlay)": block(7, 2) = ovInfo(IRRBB_OV_CORE_MEANLIFE)
-    block(8, 1) = "Backtest origins": block(8, 2) = sm(IRRBB_BT_ORIGINS)
-    block(9, 1) = "Backtest pairs": block(9, 2) = sm(IRRBB_BT_PAIRS)
-    block(10, 1) = "Exceedances": block(10, 2) = sm(IRRBB_BT_EXCEED)
-    block(11, 1) = "Exceedance rate vs tail": block(11, 2) = Format$(sm(IRRBB_BT_RATE), "0.00%") & " vs " & _
-                                                            Format$(sm(IRRBB_BT_TAIL), "0.00%")
-    ws.Range("I3:J13").Value = block
-    ws.Range("B15").Value = ovLabel
-    ws.Range("B16").Value = "Decay results have no rate input: rate scenarios do not reach this profile."
+    ReDim block(1 To 12, 1 To 1)
+    block(1, 1) = ovInfo(IRRBB_OV_CORE_SHARE_FIT)
+    block(2, 1) = ovInfo(IRRBB_OV_CORE_SHARE_CAP)
+    block(3, 1) = ovInfo(IRRBB_OV_CORE_SHARE)
+    block(4, 1) = ovInfo(IRRBB_OV_MAT_CAP)
+    block(5, 1) = ovInfo(IRRBB_OV_CORE_MEANLIFE_IN)
+    block(6, 1) = ovInfo(IRRBB_OV_CUTOFF)
+    block(7, 1) = ovInfo(IRRBB_OV_CORE_MEANLIFE)
+    block(8, 1) = sm(IRRBB_BT_ORIGINS)
+    block(9, 1) = sm(IRRBB_BT_PAIRS)
+    block(10, 1) = sm(IRRBB_BT_EXCEED)
+    block(11, 1) = sm(IRRBB_BT_RATE)
+    block(12, 1) = sm(IRRBB_BT_TAIL)
+    NamedArea(NM_OVERLAY).Value = block
 
-    ReDim block(1 To UBound(mpa) + 1, 1 To 5)
+    ReDim block(1 To 10, 1 To 1)
+    block(1, 1) = sens(IRRBB_DS_MU_HAT)
+    block(2, 1) = sens(IRRBB_DS_MU_STAR)
+    block(3, 1) = sens(IRRBB_DS_SIGMA)
+    block(4, 1) = sens(IRRBB_DS_B0)
+    block(5, 1) = sens(IRRBB_DS_CORE)
+    block(6, 1) = sens(IRRBB_DS_NONCORE_SHARE)
+    block(7, 1) = sens(IRRBB_DS_MEANLIFE)
+    block(8, 1) = sens(IRRBB_DS_CORE_MEANLIFE)
+    block(9, 1) = sens(IRRBB_DS_CENSORED_TOTAL)
+    block(10, 1) = sens(IRRBB_DS_CENSORED_MONTHS)
+    NamedArea(NM_SENSITIVITY).Value = block
+
+    ReDim block(1 To UBound(mpa) + 1, 1 To 6)
     For h = 0 To UBound(mpa)
         block(h + 1, 1) = h
         block(h + 1, 2) = mpa(h)
         block(h + 1, 3) = median(h)
         If h > 0 Then block(h + 1, 4) = runoff(h)
         block(h + 1, 5) = ov(h)
+        block(h + 1, 6) = mpaAdj(h)
     Next h
-    ws.Range(ws.Cells(DATA_ROW, PROFILE_COL), ws.Cells(DATA_ROW + UBound(mpa), PROFILE_COL + 4)).Value = block
+    NamedArea(NM_PROFILE).Resize(UBound(mpa) + 1, 6).Value = block
 
-    ws.Range("B14").Value = "OK - " & Format$(Now, "yyyy-mm-dd hh:mm:ss") & ", model " & IRRBB_DecayVersion()
+    NamedArea(NM_INFO).Cells(INFO_FINISHED, 1).Value = Now
+    NamedArea(NM_INFO).Cells(INFO_MODEL, 1).Value = IRRBB_DecayVersion()
+    NamedArea(NM_INFO).Cells(INFO_LABEL, 1).Value = ovLabel
+    NamedArea(NM_INFO).Cells(INFO_LIMITATION, 1).Value = "Decay results have no rate input: rate scenarios do not " & _
+                                                    "reach this profile."
+    NamedArea(NM_STATUS).Value = ST_COMPLETE
     Exit Sub
 
 Fail:
-    primary = "FAILED - " & Err.Description & " [" & Err.Source & ", " & Err.Number & "]"
+    primary = "Primary error " & Err.Number & ": " & Err.Description & " [" & Err.Source & "]"
     ' Resume ends the handler, so an error while cleaning up is trapped too.
     Resume ReportPrimary
 ReportPrimary:
     On Error GoTo CleanupFail
     ClearOutputs
-    ThisWorkbook.Worksheets(SH).Range("B14").Value = primary
+    NamedArea(NM_INFO).Cells(INFO_PRIMARY, 1).Value = primary
+    NamedArea(NM_STATUS).Value = "FAILED"
     Exit Sub
 CleanupFail:
-    cleanup = " | cleanup error: " & Err.Description
+    cleanup = "Cleanup error " & Err.Number & ": " & Err.Description & " [" & Err.Source & "]"
     Resume ReportBoth
 ReportBoth:
     On Error Resume Next
-    ThisWorkbook.Worksheets(SH).Range("B14").Value = primary & cleanup
+    NamedArea(NM_INFO).Cells(INFO_PRIMARY, 1).Value = primary
+    NamedArea(NM_INFO).Cells(INFO_CLEANUP, 1).Value = cleanup
+    NamedArea(NM_STATUS).Value = "FAILED"
 End Sub
 
 
 Public Sub ClearDecayExample()
     ClearOutputs
-    ThisWorkbook.Worksheets(SH).Range("B14").Value = "NOT RUN"
+    NamedArea(NM_STATUS).Value = "NOT RUN"
 End Sub
 
 
 Private Sub ClearOutputs()
-    With ThisWorkbook.Worksheets(SH)
-        .Range("F3:G17").ClearContents
-        .Range("I3:J13").ClearContents
-        .Range("B15:B16").ClearContents
-        .Range(.Cells(DATA_ROW, PROFILE_COL), .Cells(DATA_ROW + 1300, PROFILE_COL + 4)).ClearContents
-    End With
+    NamedArea(NM_INFO).ClearContents
+    NamedArea(NM_FIT).ClearContents
+    NamedArea(NM_OVERLAY).ClearContents
+    NamedArea(NM_SENSITIVITY).ClearContents
+    NamedArea(NM_PROFILE).ClearContents
 End Sub
+
+
+Private Function NamedArea(ByVal definedName As String) As Range
+    Set NamedArea = ThisWorkbook.Names(definedName).RefersToRange
+End Function
+
+
+Private Function SettingDate(ByRef settings As Variant, ByVal row As Long, ByVal label As String) As Date
+    If VarType(settings(row, 1)) <> vbDate Then
+        Err.Raise EX_ERR + 2, "EX_DecayExample.RunDecayExample", label & " must be a date."
+    End If
+    SettingDate = settings(row, 1)
+End Function
+
+
+Private Function SettingNumber(ByRef settings As Variant, ByVal row As Long, ByVal label As String) As Double
+    Select Case VarType(settings(row, 1))
+        Case vbDouble, vbSingle, vbInteger, vbLong, vbCurrency
+            SettingNumber = settings(row, 1)
+        Case Else
+            Err.Raise EX_ERR + 3, "EX_DecayExample.RunDecayExample", label & " must be a number."
+    End Select
+End Function
+
+
+' A series value: a number; an empty cell is 0 only where emptyIsZero.
+Private Function SeriesNumber(ByVal raw As Variant, ByVal row As Long, ByVal label As String, _
+                              ByVal emptyIsZero As Boolean) As Double
+    If IsEmpty(raw) And emptyIsZero Then Exit Function
+    Select Case VarType(raw)
+        Case vbDouble, vbSingle, vbInteger, vbLong, vbCurrency
+            SeriesNumber = raw
+        Case Else
+            Err.Raise EX_ERR + 4, "EX_DecayExample.RunDecayExample", "Series row " & row & ": the " & label & _
+                      " is not a number."
+    End Select
+End Function

@@ -113,8 +113,28 @@ Use only the categories needed by a release.
   and error numbers are unchanged. New case `DEC-CENS-01`, with expected
   values from `tests/expected/decay/censoring_case.py` (standard library
   only); `docs/PUBLIC_API.txt` records the new entry point and its enum.
+- The `DecayExample` sheet (CodeName `shDecayExample`), decision 6 of #36:
+  the template's eleventh sheet holds the settings and the synthetic series
+  of one decay run, the `DEC-E2E-01` series with the censored last balances
+  of `DEC-CENS-01`, and the labeled blocks the example fills. The contract
+  adds the names `DecayExample_Settings`, `_Info`, `_Fit`, `_Overlay`,
+  `_Sensitivity`, `_Data`, `_Profile` and `_Status`, and the *Example* role
+  and *Shared* owner. The development workbook has a **Run decay example**
+  button. `WB-LAYOUT-01` expects 11 sheets and the new names; `lo_smoke.py`
+  checks the example's outputs against the expected values and its failure
+  path. The template is regenerated. Not yet run in Excel.
 
 ### Changed
+
+- `EX_DecayExample` now reaches its sheet only through the `DecayExample_*`
+  names instead of a tab name and literal cells, so the contract no longer
+  has an exception for examples. It also runs the censoring sensitivity,
+  marks the run `RUNNING` and withdraws the previous results before it
+  starts, writes values only and reports `COMPLETE - DECAY EXAMPLE RUN` or
+  `FAILED` with the primary and cleanup error. A workbook saved from the
+  earlier template has no `DecayExample` sheet: `WB-LAYOUT-01` fails there,
+  and synchronizing its sheet code stops at the missing `shDecayExample`.
+  Start from the regenerated template, or synchronize with `-SkipSheets`.
 
 - After the v0.2.0 release, `release/v0.3.0` is the active branch: the
   Dependabot updates target it, the `[Unreleased]` comparison uses it and
