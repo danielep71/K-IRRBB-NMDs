@@ -24,6 +24,7 @@ import numpy as np
 import scipy
 from scipy import stats
 
+from censoring_case import build_case as censoring_case
 from vba_emit import VBA, emit_vba, read_series
 
 HERE = Path(__file__).resolve().parent
@@ -225,6 +226,9 @@ def build() -> list[dict]:
                        "sigma": 0.02, "z": -2.0, "confidence": 0.99, "max_horizon": 3},
                       {"pairs_by_h": obt["pairs"], "exceed_by_h": obt["exceed"], "origins": obt["origins"],
                        "pairs": obt["total_pairs"], "exceed": obt["total_exceed"], "rate": obt["rate"]}))
+
+    # DEC-CENS-01: standard library only, in censoring_case.py ------------------
+    cases.append(censoring_case())
     return cases
 
 

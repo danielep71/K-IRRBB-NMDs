@@ -188,6 +188,7 @@ Private Function Registry() As Variant
     c.Add Array("DEC-CAP-01", True, "")
     c.Add Array("DEC-E2E-01", True, "")
     c.Add Array("DEC-ERR-01", True, "")
+    c.Add Array("DEC-CENS-01", True, "")
     c.Add Array("OOS-FREEZE-01", True, DECAY_ONLY)
     c.Add Array("OOS-LEAK-01", True, DECAY_ONLY)
     c.Add Array("OOS-SCORE-01", True, "Decay exceedance rate only; bias, MAE and RMSE not built")
@@ -261,7 +262,7 @@ Private Sub DispatchCase(ByVal caseId As String)
             TEST_HashCases.TEST_RunHashCase caseId
         Case "DEC-LOG-01", "DEC-MPA-01", "DEC-PROF-01", "DEC-LIFE-01", "DEC-CAP-01", "DEC-E2E-01"
             TEST_DecayCases.TEST_RunDecayCase caseId
-        Case "DEC-ERR-01", "OOS-FREEZE-01", "OOS-LEAK-01", "OOS-SCORE-01"
+        Case "DEC-ERR-01", "DEC-CENS-01", "OOS-FREEZE-01", "OOS-LEAK-01", "OOS-SCORE-01"
             TEST_DecayCases.TEST_RunDecayCase caseId
         Case Else
             Err.Raise TEST_ERR_NO_CASE, "TEST_Harness.DispatchCase", "No VBA implementation for " & caseId & "."

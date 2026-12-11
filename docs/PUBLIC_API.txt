@@ -22,6 +22,8 @@ IRRBB_Decay	Enum	IRRBB_DecayBacktestField
 # SIG	IRRBB_Decay	Enum	IRRBB_DecayBacktestField	Public Enum IRRBB_DecayBacktestField | IRRBB_BT_ORIGINS = 1 | IRRBB_BT_PAIRS = 2 | IRRBB_BT_EXCEED = 3 | IRRBB_BT_RATE = 4 | IRRBB_BT_TAIL = 5 | IRRBB_BT_MAX_H = 6 | End Enum
 IRRBB_Decay	Enum	IRRBB_DecayDiagField
 # SIG	IRRBB_Decay	Enum	IRRBB_DecayDiagField	Public Enum IRRBB_DecayDiagField | IRRBB_DD_LB_LAGS = 1 | IRRBB_DD_LB_Q = 2 | IRRBB_DD_LB_P = 3 | IRRBB_DD_JB = 4 | IRRBB_DD_JB_P = 5 | IRRBB_DD_SKEW = 6 | IRRBB_DD_KURT = 7 | IRRBB_DD_EMP_Q = 8 | IRRBB_DD_NORM_Q = 9 | End Enum
+IRRBB_Decay	Sub	IRRBB_DecayCensoringSensitivity
+# SIG	IRRBB_Decay	Sub	IRRBB_DecayCensoringSensitivity	Public Sub IRRBB_DecayCensoringSensitivity(ByVal segment As String, ByVal currencyCode As String, ByRef dates() As Date, ByRef balances() As Double, ByRef censoredBalances() As Double, ByVal estStart As Date, ByVal estEnd As Date, ByVal breakDates As Variant, ByVal confidence As Double, ByVal cutoff As Long, ByRef sens() As Double, ByRef mpaAdj() As Double)
 IRRBB_Decay	Sub	IRRBB_DecayFit
 # SIG	IRRBB_Decay	Sub	IRRBB_DecayFit	Public Sub IRRBB_DecayFit(ByVal segment As String, ByVal currencyCode As String, ByRef dates() As Date, ByRef balances() As Double, ByVal estStart As Date, ByVal estEnd As Date, ByVal breakDates As Variant, ByVal confidence As Double, ByVal cutoff As Long, ByRef fit() As Double, ByRef mpa() As Double, ByRef runoff() As Double, ByRef median() As Double, ByRef kappa() As Double, ByRef resid() As Double, ByRef diag() As Double)
 IRRBB_Decay	Enum	IRRBB_DecayFitField
@@ -30,5 +32,7 @@ IRRBB_Decay	Sub	IRRBB_DecayOverlay
 # SIG	IRRBB_Decay	Sub	IRRBB_DecayOverlay	Public Sub IRRBB_DecayOverlay(ByVal segment As String, ByRef mpa() As Double, ByRef overlay() As Double, ByRef ovInfo() As Double, ByRef ovLabel As String)
 IRRBB_Decay	Enum	IRRBB_DecayOverlayField
 # SIG	IRRBB_Decay	Enum	IRRBB_DecayOverlayField	Public Enum IRRBB_DecayOverlayField | IRRBB_OV_CORE_SHARE_FIT = 1 | IRRBB_OV_CORE_SHARE_CAP = 2 | IRRBB_OV_SCALE = 3 | IRRBB_OV_SHARE_APPLIED = 4 | IRRBB_OV_CORE_SHARE = 5 | IRRBB_OV_MAT_CAP = 6 | IRRBB_OV_CORE_MEANLIFE_IN = 7 | IRRBB_OV_CUTOFF = 8 | IRRBB_OV_MAT_APPLIED = 9 | IRRBB_OV_CORE_MEANLIFE = 10 | IRRBB_OV_OVERNIGHT = 11 | End Enum
+IRRBB_Decay	Enum	IRRBB_DecaySensitivityField
+# SIG	IRRBB_Decay	Enum	IRRBB_DecaySensitivityField	Public Enum IRRBB_DecaySensitivityField | IRRBB_DS_MU_HAT = 1 | IRRBB_DS_MU_STAR = 2 | IRRBB_DS_SIGMA = 3 | IRRBB_DS_B0 = 4 | IRRBB_DS_CORE = 5 | IRRBB_DS_NONCORE_SHARE = 6 | IRRBB_DS_MEANLIFE = 7 | IRRBB_DS_CORE_MEANLIFE = 8 | IRRBB_DS_CENSORED_TOTAL = 9 | IRRBB_DS_CENSORED_MONTHS = 10 | End Enum
 IRRBB_Decay	Function	IRRBB_DecayVersion
 # SIG	IRRBB_Decay	Function	IRRBB_DecayVersion	Public Function IRRBB_DecayVersion() As String
