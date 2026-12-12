@@ -215,6 +215,11 @@ class BundleTests(unittest.TestCase):
         self.assertRegex("; ".join(str(r) for r in self.stage(stage)["reasons"]), reason)  # type: ignore[attr-defined]
         self.assertEqual(self.run_checker()[0], 1)
 
+    def profile_row(self, h: int, last: str | None = None) -> str:
+        """The recorded profile row of month h, with its last cell replaced when given."""
+        row = next(v for k, v in self.logs["buttons.log"] if k == "PROFILE" and v.startswith(f"{h}|"))
+        return row if last is None else row.rpartition("|")[0] + "|" + last
+
     def replace(self, log: str, key: str, old: str, new: str, count: int = 1) -> None:
         lines = self.logs[log]
         hits = [i for i, (k, v) in enumerate(lines) if k == key and v == old]
@@ -374,6 +379,10 @@ class BundleTests(unittest.TestCase):
                                   repr(float(self.exp.decay["e2e"]["sigma"]) * (1 + 1e-6))), "e2e.sigma"),
             (lambda: self.replace("buttons.log", "SENSITIVITY", repr(float(self.exp.decay["cens"]["core"])), ""),
              "cens.core is None"),
+            (lambda: self.replace("buttons.log", "FIT", repr(float(self.exp.decay["e2e"]["sigma"])), "NaN"),
+             "e2e.sigma is nan"),
+            (lambda: self.replace("buttons.log", "PROFILE", self.profile_row(120), self.profile_row(120, "Infinity")),
+             "cens.mpa120 is inf"),
             (lambda: self.replace("buttons.log", "INFO", "", "Primary error 13: Type mismatch"),
              "primary error kept"),
             (lambda: self.logs["buttons.log"].remove(("INFO", "No rate input")), "run information values"),

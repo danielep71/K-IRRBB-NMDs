@@ -17,6 +17,7 @@ import functools
 import hashlib
 import io
 import json
+import math
 import re
 import subprocess
 import sys
@@ -472,13 +473,15 @@ def example_differences(areas: dict[str, list[list[float | None]]], decay: dict[
                         eps: float) -> dict[str, list[float | None]]:
     """The decay example's outputs outside the relative tolerance of their expected
     values: "file.key" -> [actual, expected]. areas maps FIT, OVERLAY, SENSITIVITY and
-    PROFILE to their rows of numbers, None where a cell is empty or not a number."""
+    PROFILE to their rows of numbers, None where a cell is empty or not a number; a
+    NaN or infinite value is never equal to its expected value."""
     bad: dict[str, list[float | None]] = {}
     for area, row, column, source, key in EXAMPLE_VALUES:
         rows = areas.get(area, [])
         actual = rows[row][column] if row < len(rows) and column < len(rows[row]) else None
         want = float(decay[source][key])
-        if actual is None or abs(actual - want) > eps * max(abs(want), 1e-300):
+        # A NaN fails every comparison, so a non-finite value is rejected before the tolerance.
+        if actual is None or not math.isfinite(actual) or abs(actual - want) > eps * max(abs(want), 1e-300):
             bad[f"{source}.{key}"] = [actual, want]
     return bad
 
