@@ -29,8 +29,9 @@ For the commit checked out in this repository, with a clean working tree:
    window date, a pasted invalid attestation, an account file another
    process holds open for writing (error 70) and a rerun (import.log). It then
    records every button, its label and the macro it runs, checks that each
-   macro is a procedure of a standard module, and presses Import data and Run
-   tests by running their macros as a click does (buttons.log); the
+   macro is a procedure of a standard module, and presses Import data, Run
+   tests and Run decay example by running their macros as a click does,
+   recording the decay example's results (buttons.log); the
    file-choice buttons open a dialog, so only their wiring is checked. It
    then writes a large synthetic panel (about 47 MB) with
    tools\devbuild\make_large_panel.py and times its import (timing.log); the
@@ -273,9 +274,10 @@ function Read-SavedPageLayout {
 
 function Write-Buttons {
     # Every button of the development workbook and the macro it runs; then
-    # Import data and Run tests pressed by running their actions as recorded,
-    # as a click does. An action that names no workbook, or the file format's
-    # "this workbook" ([0]), runs in this workbook.
+    # Import data, Run tests and Run decay example pressed by running their
+    # actions as recorded, as a click does, and the decay example's results
+    # recorded. An action that names no workbook, or the file format's "this
+    # workbook" ([0]), runs in this workbook.
     param($App, $Book, [string]$Qualified, [string]$Log)
     $actions = @{}
     foreach ($sheet in $Book.Worksheets) {
@@ -298,7 +300,8 @@ function Write-Buttons {
         }
         Add-Evidence $Log "MACRO" ("{0}|{1}" -f $macro, $where)
     }
-    foreach ($press in @(@("Import data", "DataSummary_Status"), @("Run tests", "Checks_Status"))) {
+    foreach ($press in @(@("Import data", "DataSummary_Status"), @("Run tests", "Checks_Status"),
+                         @("Run decay example", "DecayExample_Status"))) {
         Add-Evidence $Log "PRESS" $press[0]
         Add-Evidence $Log "STATE_BEFORE" (Get-ExcelState $App)
         try {
@@ -313,6 +316,17 @@ function Write-Buttons {
         $status = (Get-Area -Book $Book -Name $press[1]).Value2
         Add-Evidence $Log "STATUS" $status
         Write-Session ("  button {0}: {1}" -f $press[0], $status)
+        if ($press[0] -eq "Run decay example") {
+            foreach ($area in @(@("INFO", "DecayExample_Info"), @("FIT", "DecayExample_Fit"),
+                                @("OVERLAY", "DecayExample_Overlay"), @("SENSITIVITY", "DecayExample_Sensitivity"))) {
+                foreach ($value in (Get-Column -Book $Book -Name $area[1])) {
+                    Add-Evidence $Log $area[0] $value
+                }
+            }
+            foreach ($row in (Get-Rows -Book $Book -Name "DecayExample_Profile")) {
+                Add-Evidence $Log "PROFILE" $row
+            }
+        }
     }
 }
 

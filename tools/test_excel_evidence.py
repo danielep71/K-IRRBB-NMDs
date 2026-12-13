@@ -53,6 +53,21 @@ def harness_run(exp: ev.Expected, sha: str, entry: str, injected: dict[str, str]
     return lines + [("ASSERTION_ROWS", str(total))]
 
 
+def example_run(exp: ev.Expected) -> Lines:
+    """The decay example's results as Certify-IRRBB.ps1 records them after the press:
+    each expected value in its cell, the other cells as the example leaves them."""
+    areas = {"FIT": [["0"] for _ in range(16)], "OVERLAY": [["label"] for _ in range(12)],
+             "SENSITIVITY": [["0"] for _ in range(10)],
+             "PROFILE": [[str(h), "1", "1", "0", "1", "1"] for h in range(121)]}
+    for area, row, column, source, key in ev.EXAMPLE_VALUES:
+        areas[area][row][column] = repr(float(exp.decay[source][key]))
+    info = ["46337.6", "DECAY-1.0-draft", "Overlay RET_TX", "No rate input", "", ""]
+    lines: Lines = [("INFO", value) for value in info]
+    for area in ("FIT", "OVERLAY", "SENSITIVITY"):
+        lines += [(area, row[0]) for row in areas[area]]
+    return lines + [("PROFILE", "|".join(row)) for row in areas["PROFILE"]]
+
+
 def fault_run(sha: str) -> Lines:
     info = ["46337.4", "46337.5", sha, "Microsoft Excel 16.0", "", "",
             "Primary error -2147220503: Injected results write fault [TEST_Harness.WriteResults]",
@@ -104,8 +119,10 @@ def passing_logs(exp: ev.Expected, sha: str) -> dict[str, Lines]:
                       for sheet, rows in exp.buttons.items() for label, macro in rows]
     buttons += [("MACRO", f"{macro}|{'TEST_Harness' if macro == 'RunTests' else 'WB_Import'}|1")
                 for macro in sorted({m for rows in exp.buttons.values() for _, m in rows})]
-    for label, status in zip(ev.PRESSES, (ev.ACCEPTED, ev.COMPLETE), strict=True):
-        buttons += [("PRESS", label), ("STATE_BEFORE", STATE), ("STATE_AFTER", STATE), ("STATUS", status)]
+    for label in ev.PRESSES:
+        buttons += [("PRESS", label), ("STATE_BEFORE", STATE), ("STATE_AFTER", STATE),
+                    ("STATUS", ev.PRESS_STATUS[label])]
+    buttons += example_run(exp)
     return {
         "template.log": template,
         "build.log": [("COMMAND", "python tools/devbuild/build_dev_workbook.py IRRBB_Dev.xlsm"), ("EXIT", "0")],
@@ -197,6 +214,11 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(self.stage(stage)["outcome"], "FAIL")
         self.assertRegex("; ".join(str(r) for r in self.stage(stage)["reasons"]), reason)  # type: ignore[attr-defined]
         self.assertEqual(self.run_checker()[0], 1)
+
+    def profile_row(self, h: int, last: str | None = None) -> str:
+        """The recorded profile row of month h, with its last cell replaced when given."""
+        row = next(v for k, v in self.logs["buttons.log"] if k == "PROFILE" and v.startswith(f"{h}|"))
+        return row if last is None else row.rpartition("|")[0] + "|" + last
 
     def replace(self, log: str, key: str, old: str, new: str, count: int = 1) -> None:
         lines = self.logs[log]
@@ -350,6 +372,20 @@ class BundleTests(unittest.TestCase):
             (lambda: self.replace("buttons.log", "STATUS", ev.ACCEPTED, "FAILED"), "Import data: status"),
             (lambda: self.replace("buttons.log", "STATUS", ev.COMPLETE, "COMPLETE - FAILURES"), "Run tests: status"),
             (drop("PRESS", "Run tests"), "not pressed"),
+            (drop("PRESS", "Run decay example"), "not pressed"),
+            (lambda: self.replace("buttons.log", "STATUS", ev.EXAMPLE_COMPLETE, "FAILED"),
+             "Run decay example: status"),
+            (lambda: self.replace("buttons.log", "FIT", repr(float(self.exp.decay["e2e"]["sigma"])),
+                                  repr(float(self.exp.decay["e2e"]["sigma"]) * (1 + 1e-6))), "e2e.sigma"),
+            (lambda: self.replace("buttons.log", "SENSITIVITY", repr(float(self.exp.decay["cens"]["core"])), ""),
+             "cens.core is None"),
+            (lambda: self.replace("buttons.log", "FIT", repr(float(self.exp.decay["e2e"]["sigma"])), "NaN"),
+             "e2e.sigma is nan"),
+            (lambda: self.replace("buttons.log", "PROFILE", self.profile_row(120), self.profile_row(120, "Infinity")),
+             "cens.mpa120 is inf"),
+            (lambda: self.replace("buttons.log", "INFO", "", "Primary error 13: Type mismatch"),
+             "primary error kept"),
+            (lambda: self.logs["buttons.log"].remove(("INFO", "No rate input")), "run information values"),
             (lambda: self.logs["buttons.log"].append(("ERROR", "Macro not found")), "run error"),
         ]
         for change, reason in cases:
@@ -511,7 +547,7 @@ class ScriptShapeTests(unittest.TestCase):
             self.assertIn(f"RESULT={result}:", self.text)
 
     def test_the_presses_match_the_validator(self) -> None:
-        presses = re.search(r'foreach \(\$press in @\((.*?)\)\) \{', self.text)
+        presses = re.search(r'foreach \(\$press in @\((.*?)\)\) \{', self.text, re.DOTALL)
         assert presses is not None
         self.assertEqual(tuple(re.findall(r'@\("([^"]+)", "\w+"\)', presses.group(1))), ev.PRESSES)
         self.assertIn(f'"{ev.DEV_WORKBOOK}"', self.text)
