@@ -678,10 +678,14 @@ try {
             Add-Evidence $log "PRINT" ("{0}|{1}" -f $name.Name, $name.RefersTo)
         }
     }
+    # One refused and one accepted value for the first cell of every validation of the
+    # template, the accepted one last, as the template holds it where it has a value.
     $probes = @(
         @("Config", "B8", "x"), @("Config", "B8", (Get-Date -Year 2025 -Month 1 -Day 31).Date),
         @("Config", "B11", "Maybe"), @("Config", "B11", "Yes"),
-        @("Segments", "C6", "Maybe"), @("Segments", "C6", "No")
+        @("Segments", "C6", "Maybe"), @("Segments", "C6", "No"),
+        @("DecayExample", "B6", "Maybe"), @("DecayExample", "B6", "RET_TX"),
+        @("DecayExample", "B8", "x"), @("DecayExample", "B8", (Get-Date -Year 2012 -Month 1 -Day 31).Date)
     )
     foreach ($probe in $probes) {
         $cell = $book.Worksheets.Item($probe[0]).Range($probe[1])

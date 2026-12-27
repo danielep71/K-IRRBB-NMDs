@@ -546,6 +546,17 @@ class ScriptShapeTests(unittest.TestCase):
                 self.assertIn(f"if ($code -eq {code})" if result != "FAIL" else "RESULT=FAIL:", self.text)
             self.assertIn(f"RESULT={result}:", self.text)
 
+    def test_the_validation_probes_cover_every_validation(self) -> None:
+        # The template stage needs a refused and an accepted value for the first cell of
+        # each validation; a validation added to the template needs its probes here.
+        block = re.search(r'\$probes = @\((.*?)\n    \)', self.text, re.DOTALL)
+        assert block is not None
+        probes = re.findall(r'@\("(\w+)", "([A-Z]+\d+)", ', block.group(1))
+        exp = ev.expected(ROOT, head_sha())
+        self.assertEqual({f"{sheet}!{cell}" for sheet, cell in probes}, set(exp.validated))
+        for target in exp.validated:
+            self.assertEqual(sum(1 for sheet, cell in probes if f"{sheet}!{cell}" == target), 2, target)
+
     def test_the_presses_match_the_validator(self) -> None:
         presses = re.search(r'foreach \(\$press in @\((.*?)\)\) \{', self.text, re.DOTALL)
         assert presses is not None

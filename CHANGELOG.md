@@ -181,6 +181,15 @@ Use only the categories needed by a release.
   now reads `[REG-2 para.111, verified]: portfolio-level, not applied (#35)`
   instead of calling the cap unverified; no number changes.
 
+### Fixed
+
+- `Certify-IRRBB.ps1` now probes the two validations of the `DecayExample`
+  sheet (the segment list in `B6` and the dates from `B8`) with a refused and
+  an accepted value. Their probes were missing, so the Excel session on
+  `237ff8b` (2026-12-27) failed its template stage while every other stage,
+  the decay example included, passed. `test_excel_evidence.py` now requires a
+  refused and an accepted probe for every validation of the template.
+
 ---
 
 <a id="020"></a>
