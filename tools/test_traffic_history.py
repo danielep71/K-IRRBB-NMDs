@@ -429,7 +429,7 @@ class WorkflowTests(unittest.TestCase):
     def test_only_the_fetch_step_receives_the_app_token(self) -> None:
         self.assertNotIn("TRAFFIC_TOKEN", self.text)
         self.assertIn("uses: actions/create-github-app-token@"
-                      "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0", self.text)
+                      "acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0", self.text)
         steps = self.steps("collect")
         token = steps["Create the traffic App token"]
         self.assertIn("client-id: ${{ vars.TRAFFIC_APP_CLIENT_ID }}", token)
