@@ -125,6 +125,14 @@ Expected files are in [`tests/expected/decay/`](../../tests/expected/decay/), pr
 [`tests/fixtures/decay/`](../../tests/fixtures/decay/); each file records its tool versions,
 method, date and producer. I have not yet reviewed them (#36).
 
+Two aids support that review. Neither produces an expected value:
+
+- [`second_reading.py`](../../tests/expected/decay/second_reading.py) recomputes every value of these
+  files from the contract, standard library only, with other algorithms and no shared code;
+  [`test_decay_second_reading.py`](../../tools/test_decay_second_reading.py) requires agreement within
+  each file's tolerance. `DEC-ERR-01` expects error numbers, has no expected file and is not read.
+- [`DECAY_HAND_CASE.md`](DECAY_HAND_CASE.md) works `DEC-PROF-01` and `DEC-LIFE-01` step by step.
+
 | ID | Checks | Reference | Tolerance | Status |
 | --- | --- | --- | --- | --- |
 | `DEC-LOG-01` | Log changes, $\hat\mu$, $\hat\sigma$ with and without break dummies | Closed form of OLS with impulse dummies, evaluated by script on an 8-month hand-chosen series | `abs 1e-12` | Built (VBA) |

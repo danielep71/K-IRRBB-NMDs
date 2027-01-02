@@ -123,6 +123,13 @@ Use only the categories needed by a release.
   button. `WB-LAYOUT-01` expects 11 sheets and the new names; `lo_smoke.py`
   checks the example's outputs against the expected values and its failure
   path. The template is regenerated. Not yet run in Excel.
+- Two aids for my review of the decay expected values, decision 7 of #36:
+  `tests/expected/decay/second_reading.py` recomputes every value of the
+  eight expected files from the contract, standard library only and with
+  other algorithms, and `test_decay_second_reading.py` requires agreement
+  within each file's tolerance; `docs/methodology/DECAY_HAND_CASE.md` works
+  `DEC-PROF-01` and `DEC-LIFE-01` step by step. No expected value changes,
+  and none is accepted yet.
 
 ### Changed
 

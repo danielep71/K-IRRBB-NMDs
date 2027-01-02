@@ -22,6 +22,9 @@ The gate runner checks:
   is installed);
 - data-contract fixtures in `tests/` agree with their hand-computed expectations and with `docs/methodology/DATA_CONTRACT.md` (`test_data_contract.py`);
 - the VBA harness: every literal expectation in the `TEST_*Cases` modules agrees with the contract, the harness rules or the template generator, `TEST_Fixtures.bas` equals the output of `devbuild/fixture_module.py`, and the harness registry equals the register in `docs/methodology/TEST_CASES.md` (`test_vba_harness.py`; VBA is read, not run);
+- the decay expected values agree with their standard-library second reading
+  (`tests/expected/decay/second_reading.py`), and the printed numbers of
+  `docs/methodology/DECAY_HAND_CASE.md` are right (`test_decay_second_reading.py`);
 - the development-workbook builder: `vbaProject.bin` read back with an independent [MS-OVBA]/[MS-CFB] decoder (`test_devbuild.py`);
 - the workbook template: `src/workbook/IRRBB_Template.xlsx` equals the output of `workbook/build_template.py`, agrees with `docs/WORKBOOK_CONTRACT.md` and the harness areas, and holds no formulas, VBA or document properties (`test_workbook_template.py`);
 - `src/core/` host independence: no Excel object-model or UI identifiers outside comments and strings;
