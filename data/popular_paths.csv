@@ -823,3 +823,13 @@ snapshot_date,rank,path,title,count,uniques
 2027-01-01,8,/danielep71/K-IRRBB-NMDs/wiki,/wiki,1,1
 2027-01-01,9,/danielep71/K-IRRBB-NMDs/wiki/Core-Deposit-Caps,/wiki/Core-Deposit-Caps,1,1
 2027-01-01,10,/danielep71/K-IRRBB-NMDs/wiki/Non-Maturity-Deposits,/wiki/Non-Maturity-Deposits,1,1
+2027-01-02,1,/danielep71/K-IRRBB-NMDs,Overview,8,7
+2027-01-02,2,/danielep71/K-IRRBB-NMDs/blob/main/docs/methodology/MODEL_CONTRACTS.md,/blob/main/docs/methodology/MODEL_CONTRACTS.md,2,2
+2027-01-02,3,/danielep71/K-IRRBB-NMDs/blob/main/docs/WORKBOOK_CONTRACT.md,/blob/main/docs/WORKBOOK_CONTRACT.md,1,1
+2027-01-02,4,/danielep71/K-IRRBB-NMDs/blob/main/src/workbook/IRRBB_Template.xlsx,/blob/main/src/workbook/IRRBB_Template.xlsx,1,1
+2027-01-02,5,/danielep71/K-IRRBB-NMDs/issues/267,/issues/267,1,1
+2027-01-02,6,/danielep71/K-IRRBB-NMDs/pulls,/pulls,1,1
+2027-01-02,7,/danielep71/K-IRRBB-NMDs/tree/main/examples,/tree/main/examples,1,1
+2027-01-02,8,/danielep71/K-IRRBB-NMDs/wiki,/wiki,1,1
+2027-01-02,9,/danielep71/K-IRRBB-NMDs/wiki/Core-Deposit-Caps,/wiki/Core-Deposit-Caps,1,1
+2027-01-02,10,/danielep71/K-IRRBB-NMDs/wiki/Non-Maturity-Deposits,/wiki/Non-Maturity-Deposits,1,1

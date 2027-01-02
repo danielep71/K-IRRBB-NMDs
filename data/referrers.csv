@@ -141,3 +141,6 @@ snapshot_date,rank,referrer,count,uniques
 2027-01-01,1,github.com,3,3
 2027-01-01,2,Google,3,2
 2027-01-01,3,Bing,1,1
+2027-01-02,1,github.com,3,3
+2027-01-02,2,Google,3,2
+2027-01-02,3,Bing,1,1
